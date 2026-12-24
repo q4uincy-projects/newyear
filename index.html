@@ -63,6 +63,8 @@ h1{margin:0;font:400 clamp(30px,9vw,56px) UnifrakturMaguntia,Cinzel,Georgia,seri
 #sit.up::before{-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a2 2 0 1 0 .1 0M12 9v6M12 15l-3 6M12 15l3 6M7 12l5-3 5 3'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a2 2 0 1 0 .1 0M12 9v6M12 15l-3 6M12 15l3 6M7 12l5-3 5 3'/%3E%3C/svg%3E") center/contain no-repeat}
 #mix{background:linear-gradient(160deg,rgba(80,45,100,.88),rgba(18,14,38,.92));border:1px solid rgba(255,225,200,.3);box-shadow:0 10px 28px rgba(0,0,0,.45);bottom:calc(env(safe-area-inset-bottom,0px) + 98px)}
 body:not(.open) #sit,body:not(.open) #snd,body:not(.open) #mix{display:none}
+#fw{position:fixed;right:14px;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:2;min-height:44px;padding:0 18px;font:600 14px Georgia,serif;color:#fff;background:linear-gradient(135deg,rgba(255,150,120,.38),rgba(90,50,120,.55));border:1px solid rgba(255,225,200,.45);border-radius:99px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);text-shadow:0 1px 3px rgba(0,0,0,.5);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+body:not(.open) #fw{display:none}
 </style>
 </head>
 <body>
@@ -97,6 +99,7 @@ body:not(.open) #sit,body:not(.open) #snd,body:not(.open) #mix{display:none}
 <button id="snd" type="button" aria-expanded="false">Sound</button>
 <div id="mix" hidden><label>Fireworks<input type="range" data-v="fx" min="0" max="100" value="70"></label><label>Ocean waves<input type="range" data-v="sea" min="0" max="160" value="100"></label></div>
 <button id="sit" type="button">Sit down</button>
+<button id="fw" type="button">Stop fireworks</button>
 <p>Tap once for sound, tap the sky to launch fireworks</p>
 <script>
 const c=document.getElementById('c'),x=c.getContext('2d');
@@ -139,7 +142,9 @@ function paintSky(){
   }
 }
 
+let quiet=false;
 function launch(tx,ty){
+  if(quiet)return;
   hiss('bandpass',500,2400,.12,.9);
   tx??=R(W*.08,W*.92);ty??=R(H*.08,H*.38);
   rockets.push({x:tx+R(-40,40),y:water,sx:0,sy:water,tx,ty,t:0,hue:R(0,360)});
@@ -363,6 +368,25 @@ function shore(t){
   // starfish and shells
   x.save();x.translate(W*.3,H-42);x.rotate(.4);x.fillStyle='#c8643f';x.beginPath();for(let i=0;i<10;i++){const r=i%2?3.5:10,a=i*TAU/10;x.lineTo(Math.cos(a)*r,Math.sin(a)*r*.6)}x.fill();x.restore();
   for(const [fx0,dy] of [[.4,58],[.66,30],[.74,66],[.1,70]]){const px=W*fx0,py=H-dy;x.fillStyle='#f0dcc4';x.beginPath();x.arc(px,py,5,Math.PI,TAU);x.fill();x.strokeStyle='#a8806a';x.lineWidth=.7;for(let i=-1;i<2;i++){x.beginPath();x.moveTo(px,py);x.lineTo(px+i*3.5,py-4);x.stroke()}}
+}
+function dolphins(t){
+  const body=new Path2D('M22 1 Q18 -1 14 -3 C9 -8 3 -9 -2 -8 Q-4 -13 -10 -15 Q-7 -10 -8 -7 C-13 -5 -17 -2 -20 0 Q-25 -4 -28 -3 Q-25 0 -24 2 Q-26 5 -27 8 Q-22 6 -19 3 C-12 3 -6 5 2 4 Q4 9 0 12 Q8 9 9 4 C14 3 17 2 22 1 Z');
+  // [left-right position, depth into the sea, size, delay in ms, direction]
+  for(const [fx0,d,sc,off,dir] of [[.2,.24,1,0,1],[.33,.27,.8,350,1],[.66,.14,.65,3600,-1]]){
+    const q=((t+6000-off)%7000)/1900; if(q>1.25)continue;
+    const k=sc*Math.max(.9,Math.min(1.6,u)),base=water+(H-water)*d,span=95*k,x0=W*fx0;
+    const splash=(px,a)=>{if(a<0||a>1)return;x.fillStyle=`rgba(255,238,225,${(1-a)*.85})`;
+      for(let i=0;i<14;i++){const v=(i-6.5)*2.4*k*a,h=Math.sin(Math.PI*a)*(8+(i*7)%11)*k;x.beginPath();x.arc(px+v,base-h,1.4*k,0,TAU);x.fill()}
+      x.strokeStyle=`rgba(255,230,215,${(1-a)*.6})`;x.lineWidth=1.2;x.beginPath();x.ellipse(px,base,(6+a*18)*k,(1.5+a*3)*k,0,0,TAU);x.stroke()};
+    if(q<=1){
+      const px=x0+dir*span*(q-.5),py=base-Math.sin(Math.PI*q)*48*k;
+      x.save();x.beginPath();x.rect(0,0,W,base);x.clip();
+      x.translate(px,py);x.scale(dir*k,k);x.rotate(Math.atan(-Math.cos(Math.PI*q)*48*Math.PI/95));
+      x.fillStyle='#1d2138';x.shadowColor='#ffb47a';x.shadowBlur=5*D;x.fill(body);
+      x.restore();
+    }
+    splash(x0-dir*span*.45,q/.4);splash(x0+dir*span*.45,(q-.85)/.4);
+  }
 }
 function sandLife(t){
   const Y=f=>water+(H-water)*f,k=Math.max(.8,Math.min(1.5,u));
@@ -616,7 +640,7 @@ function frame(t){
   x.drawImage(fx,0,0,W,H);
   x.globalCompositeOperation='source-over';
   greeting(t);
-  sea(t);beach(t);
+  sea(t);dolphins(t);beach(t);
   requestAnimationFrame(frame);
 }
 
@@ -736,6 +760,7 @@ for(const ev of ['touchend','click'])document.addEventListener(ev,()=>audio());
 
 document.getElementById('sit').onclick=e=>{sitting=!sitting;e.target.textContent=sitting?'Stand up':'Sit down';e.target.classList.toggle('up',sitting)};
 
+document.getElementById('fw').onclick=e=>{quiet=!quiet;if(quiet)rockets=[];e.target.textContent=quiet?'Start fireworks':'Stop fireworks'};
 const mix=document.getElementById('mix'),snd=document.getElementById('snd');
 snd.onclick=()=>{mix.hidden=!mix.hidden;snd.setAttribute('aria-expanded',!mix.hidden);audio()};
 mix.oninput=e=>{const k=e.target.dataset.v;vol[k]=e.target.value/100;audio();const bus=k=='fx'?fxBus:seaBus;if(bus)bus.gain.value=vol[k]};
