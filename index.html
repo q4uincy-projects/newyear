@@ -506,5 +506,85 @@ function tick(){
 }
 tick();
 </script>
+<!-- iPhone 11 + Instagram browser fix: paste this whole block right before </body> -->
+<style>
+:root{padding:0}
+html,body{background:#050a1f;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;touch-action:none}
+#gate{gap:8px;touch-action:none;padding:calc(env(safe-area-inset-top,0px) + 10px) 8px calc(env(safe-area-inset-bottom,0px) + 14px)}
+#gate h1,#time{flex:none}
+/* the clock takes whatever height Instagram leaves, so it never gets cut off */
+#clock{flex:1 1 0;min-height:0;width:100%;max-width:480px}
+</style>
+<script>
+// older iOS has no roundRect
+if(!CanvasRenderingContext2D.prototype.roundRect)
+  CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h){this.rect(x,y,w,h)};
+
+// Instagram's bars resize the page: redraw only on real changes, keeping the same city
+removeEventListener('resize',resize);
+let lastSize='';
+resize=function(){
+  const w=c.clientWidth,h=c.clientHeight;
+  if(w+'x'+h===lastSize)return;
+  lastSize=w+'x'+h;
+  D=Math.min(devicePixelRatio||1,2);W=w;H=h;
+  for(const k of [c,bg,fx]){k.width=W*D;k.height=H*D}
+  x.setTransform(D,0,0,D,0,0);f.setTransform(D,0,0,D,0,0);
+  water=Math.round(H*.66);
+  u=Math.max(W<600?.8:.6,Math.min(W/900,H/700));
+  deck=water-75*u;girlX=W*(W<600?.5:.32);
+  const real=Math.random;let s=2027;
+  Math.random=()=>(s=(s*16807)%2147483647)/2147483647;
+  try{paintSky()}finally{Math.random=real}
+};
+addEventListener('resize',resize);
+resize();
+
+// bigger greeting that always fits the screen width
+greeting=function(t){
+  const text='✦ HAPPY NEW YEAR ✦',y=Math.max(150,H*.26);
+  x.save();x.textAlign='center';
+  x.font='900 30px Orbitron,sans-serif';
+  const size=Math.min(34,30*W*.9/x.measureText(text).width);
+  const g=x.createLinearGradient((t/6)%W-W,0,(t/6)%W+W,0);
+  for(let i=0;i<=8;i++)g.addColorStop(i/8,['#ff7ad9','#ffffff','#7fe7ff','#c9b4ff'][i%4]);
+  x.fillStyle=g;x.shadowColor='#ff4fd8';x.shadowBlur=14*D;
+  x.font=`900 ${size}px Orbitron,sans-serif`;
+  x.fillText(text,W/2,y);
+  x.font=`900 ${size*1.5}px Orbitron,sans-serif`;
+  x.fillText('DIJA',W/2,y+size*1.8);
+  x.fillText('2027',W/2,y+size*3.5);
+  x.restore();
+};
+
+// lighter water inside Instagram, full sharpness in Safari and elsewhere
+const inApp=/Instagram/.test(navigator.userAgent);
+const small=make(),sctx=small.getContext('2d');
+if(gl)gc.addEventListener('webglcontextlost',()=>loc.ok=false);
+sea=function(t){
+  if(!loc.ok){reflection(t);ocean(t);return}
+  const h=H-water,q=inApp?1.25:D,gw=Math.round(W*q),gh=Math.round(h*q);
+  if(gc.width!=gw||gc.height!=gh){gc.width=gw;gc.height=gh;gl.viewport(0,0,gw,gh)}
+  const sw=Math.round(W*(inApp?1:D)),sh=Math.round(H*(inApp?1:D));
+  if(small.width!=sw||small.height!=sh){small.width=sw;small.height=sh}
+  sctx.drawImage(c,0,0,sw,sh);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,small);
+  gl.uniform1f(loc.t,(t/1000)%1000);gl.uniform1f(loc.wl,water/H);gl.uniform1f(loc.asp,W/h);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  x.drawImage(gc,0,water,W,h);
+};
+
+// sound on iPhone: unlock on any tap, and try to play even on silent mode
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+for(const ev of ['touchend','click'])document.addEventListener(ev,()=>audio());
+
+// for your testing only: add #preview to the link to skip the countdown
+if(location.hash==='#preview'&&!gate.hidden){
+  gate.hidden=true;document.body.classList.add('open');
+  requestAnimationFrame(frame);
+}
+</script>
 </body>
 </html>
