@@ -134,14 +134,14 @@ body:not(.open) #words{display:none}
 <button id="jump" type="button">Jump</button>
 <div id="toast" role="status" hidden></div>
 <button id="words" type="button">Hide text</button>
-<button id="tod" type="button">Night</button>
+<button id="tod" type="button">Day</button>
 <button id="help" type="button" aria-label="How to play">?</button>
 <div id="guide" role="dialog" aria-label="How to play"><h2>Welcome, Dija</h2><ul>
 <li><b>Walk:</b> tap or drag on the sand, or hold W A S D / arrow keys</li>
 <li><b>Jump:</b> the Jump button or Space</li>
 <li><b>Fireworks:</b> tap the sky. You can stop them at the top right</li>
 <li><b>Sound:</b> starts low, change it with the Sound button</li>
-<li><b>Sky:</b> switch between night, day and sunset. Hide the text for a clear view</li>
+<li><b>Sky:</b> sunset turns into night by itself, or pick day. Hide the text for a clear view</li>
 <li><b>Look:</b> switch between normal and Roblox style, or turn around</li>
 <li><b>Sit and chai:</b> sit down, make chai with as much pati and sugar as you like, then sip it</li>
 </ul><button id="go" type="button">Let's go</button></div>
@@ -695,7 +695,7 @@ function boom(crackle){
 }
 
 let stars=[],nextStar=800;
-let t0=null,night=0,moonX=.76;
+let duskAt=null,t0=null,night=0,moonX=.76;
 // stars: mostly tiny and faint, a few bright ones with soft rays, and a pale milky way
 const hash=(i,k)=>{const v=Math.sin(i*127.1+k*311.7)*43758.5453;return v-Math.floor(v)};
 const STARS=Array.from({length:460},(_,i)=>{const band=i<170,a=hash(i,1),m=Math.pow(hash(i,3),5);
@@ -760,8 +760,9 @@ function redSea(t){
   x.restore();
 }
 function sky(t,dt){
-  t0??=t;const q=Math.min(1,Math.max(0,(t-t0-45000)/60000));const ease=Math.min(1,dt*.05);
-  if(mode===null)night=q*q*(3-2*q);else night+=((mode==='night'?1:0)-night)*ease;
+  t0??=t;duskAt??=t;const q=Math.min(1,Math.max(0,(t-duskAt-45000)/60000));const ease=Math.min(1,dt*.05);
+  // sunset always turns into night by itself; day and night stay only while picked
+  night+=((mode===null?q*q*(3-2*q):mode==='night'?1:0)-night)*ease;
   day+=((mode==='day'?1:0)-day)*ease;
   x.globalAlpha=night;x.drawImage(nbg,0,0,W,H);x.globalAlpha=1;
   if(day>.01){
@@ -1118,10 +1119,13 @@ const guide=document.getElementById('guide');
 document.getElementById('go').onclick=()=>guide.hidden=true;
 document.getElementById('help').onclick=()=>guide.hidden=false;
 document.getElementById('jump').onclick=jump;
-const tod=document.getElementById('tod'),NEXT={night:'day',day:'sunset',sunset:'night'},LABEL={night:'Night',day:'Day',sunset:'Sunset'};
-let upNext='night';
 document.getElementById('words').onclick=e=>{noText=!noText;e.currentTarget.textContent=noText?'Show text':'Hide text'};
-tod.onclick=()=>{mode=upNext;upNext=NEXT[mode];tod.textContent=LABEL[upNext]};
+const tod=document.getElementById('tod');
+tod.onclick=()=>{
+  if(tod.textContent==='Day'){mode='day';tod.textContent='Night'}
+  else if(tod.textContent==='Night'){mode='night';tod.textContent='Sunset'}
+  else{mode=null;duskAt=null;tod.textContent='Day'}
+};
 document.getElementById('turn').onclick=()=>{goal=null;heading=(heading+2)%4};
 document.getElementById('brewx').onclick=()=>brew.hidden=true;
 
