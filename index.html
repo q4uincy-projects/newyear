@@ -686,6 +686,35 @@ function boom(crackle){
 
 let stars=[],nextStar=800;
 let t0=null,night=0,moonX=.76;
+// stars: mostly tiny and faint, a few bright ones with soft rays, and a pale milky way
+const hash=(i,k)=>{const v=Math.sin(i*127.1+k*311.7)*43758.5453;return v-Math.floor(v)};
+const STARS=Array.from({length:460},(_,i)=>{const band=i<170,a=hash(i,1),m=Math.pow(hash(i,3),5);
+  return{x:a,y:band?Math.max(0,Math.min(.95,.62-a*.55+(hash(i,2)+hash(i,4)-1)*.16)):hash(i,2)*.95,
+    r:.45+m*1.35,base:.3+m*.7,sp:900+hash(i,5)*2600,ph:hash(i,6)*7,
+    col:['225,235,255','255,255,255','255,232,200','190,210,255'][Math.floor(hash(i,7)*4)]}});
+const milky=make();let milkyKey='';
+function paintMilky(){
+  const key=W+'x'+water;if(key===milkyKey)return;milkyKey=key;
+  milky.width=W;milky.height=water;const q=milky.getContext('2d');
+  for(let i=0;i<70;i++){const a=i/70,px=a*W+(hash(i,8)-.5)*40,py=(.62-a*.55+(hash(i,9)-.5)*.14)*water,r=22+hash(i,10)*50;
+    const g=q.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,i%3?'rgba(150,160,235,.055)':'rgba(215,170,220,.05)');g.addColorStop(1,'transparent');
+    q.fillStyle=g;q.fillRect(px-r,py-r,r*2,r*2)}
+}
+function drawStars(t,mx,my,clear){
+  if(night<=.01)return;
+  paintMilky();x.globalAlpha=night;x.drawImage(milky,0,0);x.globalAlpha=1;
+  for(let i=0;i<STARS.length;i++){
+    const s=STARS[i],px=s.x*W,py=s.y*water;
+    if(Math.hypot(px-mx,py-my)<clear)continue;
+    const tw=calm?1:.75+.25*Math.sin(t/s.sp*3+s.ph),a=s.base*tw*night*Math.min(1,(1-s.y)*3);
+    x.fillStyle=`rgba(${s.col},${a})`;x.beginPath();x.arc(px,py,s.r,0,TAU);x.fill();
+    if(s.r>1.25){
+      glow(px,py,s.r*5,`rgba(${s.col},${a*.3})`);
+      const l=s.r*(3+2*tw);x.strokeStyle=`rgba(${s.col},${a*.45})`;x.lineWidth=.7;
+      x.beginPath();x.moveTo(px-l,py);x.lineTo(px+l,py);x.moveTo(px,py-l);x.lineTo(px,py+l);x.stroke();
+    }
+  }
+}
 function sky(t,dt){
   t0??=t;const q=Math.min(1,Math.max(0,(t-t0-4000)/36000));night=q*q*(3-2*q);
   x.globalAlpha=night;x.drawImage(nbg,0,0,W,H);x.globalAlpha=1;
@@ -698,19 +727,7 @@ function sky(t,dt){
   const moonA=night*Math.min(1,age/.05,(1-age)/.05);moonX=mx/W;
   glow(mx,my,mr*6,`rgba(200,205,255,${moonA*.3})`);glow(mx,my,mr*1.8,`rgba(255,238,225,${moonA*.7})`);
   x.fillStyle=`rgba(255,250,240,${moonA})`;x.beginPath();x.arc(mx,my,mr,0,TAU);x.fill();
-  const count=Math.round(380*night);
-  for(let i=0;i<count;i++){
-    const px=((i*.7548776662)%1)*W,py=((i*.5698402909)%1)*water*.92;
-    if(Math.hypot(px-mx,py-my)<mr*1.5)continue;
-    const a=(.45+.55*Math.abs(Math.sin(t/(600+i%11*90)+i)))*Math.min(1,(380*night-i)/40);
-    const z=i%37==0?2.6:i%7==0?1.8:1.1;
-    x.fillStyle=`rgba(${i%5?'235,240,255':'255,226,190'},${a})`;x.fillRect(px,py,z,z);
-    if(i%37==0)glow(px,py,6,`rgba(200,220,255,${a*.45})`);
-  }
-  for(let i=0;i<60*night;i++){
-    x.fillStyle=`rgba(255,255,255,${Math.max(0,Math.sin(t/500+i*7))*.8})`;
-    x.fillRect((i*211.7)%W,(i*97.3)%(water*.55),2,2);
-  }
+  drawStars(t,mx,my,mr*(moonA>.2?1.8:0));
   if(t>nextStar){stars.push({x:R(W*.2,W),y:R(0,water*.3),life:1});nextStar=t+R(900,2800)*(1.6-night*1.2)}
   stars=stars.filter(p=>{
     p.x-=9*dt;p.y+=3.6*dt;p.life-=.016*dt;
