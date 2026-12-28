@@ -143,7 +143,7 @@ body:not(.open) #words{display:none}
 <li><b>Fireworks:</b> tap the sky, or use Start fireworks</li>
 <li><b>Letter:</b> open the envelope on the beach, or use the Letter button</li>
 <li><b>Lantern:</b> More, Make a lantern, write your wish and light it</li>
-<li><b>Chai:</b> Tap Make chai, add what you like, then sip it</li>
+<li><b>Chai:</b> Tap Make chai, add what you like, then tap Sip chai above her</li>
 <li><b>Sit:</b> More, Sit down</li>
 <li><b>Songs:</b> the Songs button under More, to change the song or its volume</li>
 <li><b>Sound:</b> More, Sound, for waves and fireworks</li>
@@ -991,9 +991,53 @@ function lighthouse(t){
   const r=(9+22*face*face)*k,l=x.createRadialGradient(px,top,0,px,top,r);l.addColorStop(0,'rgba(255,240,195,.95)');l.addColorStop(1,'rgba(255,200,120,0)');
   x.save();x.globalAlpha=night;x.fillStyle=l;x.beginPath();x.arc(px,top,r,0,TAU);x.fill();x.restore();
 }
+// her feet: under water in the waves, muddy for a little while after
+let soak=0,mud=0,drops=[],rings=[],wadeAt=0,dripAt=0,wasAir=false;
+function wading(t){
+  if(!pos)return;
+  const now=performance.now(),dt=Math.min(.05,(now-wadeAt)/1000||0);wadeAt=now;
+  const px=pos.x*W,py=H-pos.y*(H-water),z=Math.min(1.9,u*1.8)*(1.14-pos.y*.8);
+  const air=jumping(),up=air?(now-jumpAt)/520:0,lift=up*(1-up)*110*z;
+  const inWater=waves.some(e=>e(px)>=py-2),moving=gait>.3;
+  soak+=((inWater&&!air?1:0)-soak)*Math.min(1,dt*(inWater?7:3));
+  if(inWater&&!air)mud=Math.min(1,mud+dt*(moving?1.6:.8));else mud=Math.max(0,mud-dt/7);
+  const splash=(n,power)=>{for(let i=0;i<n;i++)drops.push({x:px+(Math.random()-.5)*30*z,y:py-2*z,vx:(Math.random()-.5)*70*z,vy:-(30+Math.random()*60)*z*power,floor:py+Math.random()*5*z,life:1,mud:Math.random()<.45})};
+  if(inWater&&!air){
+    if(wasAir){splash(22,1.4);rings.push({x:px,y:py,t:now,z:z*1.5})}
+    if(now>dripAt){dripAt=now+(moving?190:900);rings.push({x:px,y:py,t:now,z});if(moving)splash(6,1)}
+  }
+  wasAir=air;
+  x.save();x.shadowBlur=0;x.lineCap='round';
+  const oval=(ox,oy,rx,ry,c)=>{x.fillStyle=c;x.beginPath();x.ellipse(ox,oy,rx,ry,0,0,TAU);x.fill()};
+  // mud caked on her shoes
+  if(mud>.02&&pose<.1){
+    for(let i=0;i<14;i++){const side=i%2?1:-1,a=Math.abs(Math.sin(i*12.9)),b=Math.abs(Math.sin(i*78.2));
+      oval(px+side*(3+a*11)*z,py-lift-(.5+b*b*6)*z,(.8+a)*z,(.5+b*.7)*z,`rgba(${i%3?'104,72,48':'68,45,32'},${mud*(.9-b*.4)})`)}
+  }
+  if(soak>.02&&pose<.1){
+    // sand stirred up round her feet
+    const cloud=x.createRadialGradient(0,0,2,0,0,30);cloud.addColorStop(0,`rgba(128,94,66,${.3*soak})`);cloud.addColorStop(1,'rgba(128,94,66,0)');
+    x.save();x.translate(px,py);x.scale(z,z*.32);x.fillStyle=cloud;x.beginPath();x.arc(0,0,30,0,TAU);x.fill();x.restore();
+    // the water closing over her ankles
+    const top=ox=>py-(4+Math.sin(t/230+ox/5)*.8+(moving?Math.sin(t/90+ox/3):0))*z*soak;
+    x.beginPath();x.moveTo(px-20*z,top(-20*z));for(let ox=-18;ox<=20;ox+=2)x.lineTo(px+ox*z,top(ox*z));
+    x.quadraticCurveTo(px+18*z,py+5*z,px,py+5*z);x.quadraticCurveTo(px-18*z,py+5*z,px-20*z,top(-20*z));
+    const g=x.createLinearGradient(0,py-7*z,0,py+5*z);g.addColorStop(0,`rgba(170,190,225,${.28*soak})`);g.addColorStop(.6,`rgba(120,108,120,${.2*soak})`);g.addColorStop(1,'rgba(112,100,112,0)');
+    x.fillStyle=g;x.fill();
+    x.strokeStyle=`rgba(255,245,238,${.6*soak})`;x.lineWidth=.7*z;
+    for(const side of [-1,1]){x.beginPath();for(let ox=2;ox<=16;ox+=2){const q=side*ox*z;ox===2?x.moveTo(px+q,top(q)):x.lineTo(px+q,top(q))}x.stroke()}
+  }
+  rings=rings.filter(r=>now-r.t<1100);
+  for(const r of rings){const a=(now-r.t)/1100;x.strokeStyle=`rgba(255,240,232,${.55*(1-a)*soak})`;x.lineWidth=1.2;
+    x.beginPath();x.ellipse(r.x,r.y+2*r.z,(14+a*24)*r.z,(3+a*6)*r.z,0,0,TAU);x.stroke()}
+  drops=drops.filter(d=>d.life>0);
+  for(const d of drops){d.vy+=320*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.life-=dt*1.3;if(d.vy>0&&d.y>d.floor)d.life=0;
+    oval(d.x,d.y,1.3*z,1.6*z,d.mud?`rgba(122,88,62,${d.life})`:`rgba(232,238,255,${d.life})`)}
+  x.restore();
+}
 function beach(t){
   if(!loc.ok){x.fillStyle=night>.5?'#14121f':'#4a332c';x.fillRect(0,H-(H-water)*.4,W,H)}
-  swash(t);sandLife(t);drawPrints();girl(t);
+  swash(t);sandLife(t);drawPrints();shoreLife(t);babyTurtles(t);girl(t);wading(t);
 }
 let ac,out,noise,fxBus,seaBus;const vol={fx:.25,sea:.4};
 function audio(){
@@ -1289,7 +1333,7 @@ function frame(t){
   if(quiet<90)x.drawImage(fx,0,0,W,H);
   x.globalCompositeOperation='source-over';
   greeting(t);
-  sea(t);redSea(t);lighthouse(t);birds(t);ships(t);dolphins(t);seaLife(t);moreSea(t);beach(t);shoreLife(t);babyTurtles(t);window.extras&&extras();
+  sea(t);redSea(t);lighthouse(t);birds(t);ships(t);dolphins(t);seaLife(t);moreSea(t);beach(t);window.extras&&extras();
   requestAnimationFrame(frame);
 }
 
@@ -1522,7 +1566,7 @@ function dijaCup(px,py,k,tea,full){
 }
 function loop(ms){if(brew.hidden){raf=0;return}
   const dt=Math.min(.05,(ms-prevT)/1000||0);prevT=ms;update(dt);
-  if(P.pour){P.pour+=dt;if(P.pour>4.5){brew.hidden=true;raf=0;chaiCol=rgb(colour());cup=4;grabT=performance.now();chaiBtn.textContent='Sip chai';return}}
+  if(P.pour){P.pour+=dt;if(P.pour>4.5){brew.hidden=true;raf=0;chaiCol=rgb(colour());cup=3;grabT=performance.now();chaiBtn.textContent='Sip chai';return}}
   draw(ms/1000);
   if(!P.pour&&!P.spilt&&P.patti&&P.ext>.99&&P.flame)note('Colour is ready. Pour when you like.');
   raf=requestAnimationFrame(loop)}
@@ -1536,8 +1580,8 @@ step.onclick=()=>{if(P.pour||!(P.water||P.milk))return;P.flame=false;P.stream=nu
 document.getElementById('cupb').onclick=()=>{if(P.pour)return;cupN=(cupN+1)%CUPS.length;try{localStorage.setItem('cup',cupN)}catch(e){}note(CUPS[cupN][0])};
 no.onclick=()=>{if(P.pour)return;reset();buttons()};
 const guide=document.getElementById('guide');
-try{if(localStorage.getItem('guide-seen'))guide.hidden=true}catch(e){}
-document.getElementById('go').onclick=()=>{guide.hidden=true;try{localStorage.setItem('guide-seen','1')}catch(e){}};
+try{if(localStorage.getItem('guide-seen-final'))guide.hidden=true}catch(e){}
+document.getElementById('go').onclick=()=>{guide.hidden=true;try{localStorage.setItem('guide-seen-final','1')}catch(e){}};
 document.getElementById('help').onclick=()=>guide.hidden=false;
 document.getElementById('jump').onclick=jump;
 document.getElementById('words').onclick=e=>{noText=!noText;e.currentTarget.textContent=noText?'Show text':'Hide text'};
@@ -1695,6 +1739,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){away=away|
 <button id="mail" type="button" aria-label="Open the letter"></button>
 <button id="openl" type="button">Letter</button>
 <div id="letter" role="dialog" aria-modal="true" aria-label="A letter for you" hidden>
+<button id="letterx" type="button" aria-label="Close">×</button>
 <button id="env" type="button" aria-label="Open the envelope"><span>Tap to open</span></button>
 <div id="paper" hidden>
 <svg class="bow" viewBox="0 0 54 30" aria-hidden="true"><path d="M27 15C18 2 4 0 3 8s0 18 7 19 13-7 17-12c4 5 10 13 17 12s8-11 7-19S36 2 27 15Z" fill="#2b1238" stroke="#f4a6d7" stroke-width="2"/><circle cx="27" cy="15" r="6" fill="#f4a6d7"/></svg>
@@ -2008,5 +2053,24 @@ html body>p{font:500 13px U,sans-serif}
 html body #left>#songs[hidden],html body #tray[hidden]{display:none!important}
 </style>
 <style>html body #guide,html body #player,html body #tray,html body #brew,html body #mix,html body #lbox,html body #toast{background:rgba(20,14,34,.93)}</style>
+<style>
+#sipb{position:fixed;z-index:2;transform:translate(-50%,-100%);min-height:40px;padding:0 18px;font:600 14px/1 U,sans-serif!important;letter-spacing:0!important;color:#fff;background:rgba(20,14,34,.75);border:1px solid rgba(255,255,255,.22);border-radius:999px;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+#sipb[hidden],body:not(.open) #sipb{display:none}
+body #quick>#chai.held{display:none!important}
+</style>
+<button id="sipb" type="button" hidden>Sip chai</button>
+<script>
+// while she holds a cup, the sip button floats above her head
+{const b=document.getElementById('sipb'),main=document.getElementById('chai');
+b.onclick=()=>main.click();
+(function follow(){
+  const has=cup>0;b.hidden=!has;main.classList.toggle('held',has||doneT>0);
+  if(has&&pos){const r=c.getBoundingClientRect(),z=Math.min(1.9,u*1.8)*(1.14-pos.y*.8),half=b.offsetWidth/2+8;
+    b.style.left=keepIn(r.left+pos.x*W,half,innerWidth-half)+'px';
+    b.style.top=(r.top+H-pos.y*(H-water)-(102-40*pose)*z-6)+'px'}
+  requestAnimationFrame(follow)})()}
+</script>
+<style>body #letterx{position:absolute;right:14px;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:9;width:44px;height:44px;padding:0;font:400 24px/1 sans-serif!important;color:#fff;background:rgba(20,14,34,.85);border:1px solid rgba(255,255,255,.22);border-radius:50%;cursor:pointer}</style>
+<script>document.getElementById('letterx').onclick=()=>document.getElementById('shutl').click();</script>
 </body>
 </html>
