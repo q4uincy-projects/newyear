@@ -138,15 +138,18 @@ body:not(.open) #words{display:none}
 <button id="tod" type="button">Day</button>
 <button id="help" type="button" aria-label="How to play">?</button>
 <div id="guide" role="dialog" aria-label="How to play"><h2>Welcome, Dija</h2><ul>
-<li><b>Walk:</b> tap or drag on the sand, or hold W A S D / arrow keys</li>
+<li><b>Walk:</b> tap or drag on the sand, or hold W A S D or the arrow keys</li>
 <li><b>Jump:</b> the Jump button or Space</li>
-<li><b>Fireworks:</b> tap the sky, or start them at the top right</li>
-<li><b>Letter:</b> open the envelope on the beach, or the Letter button</li>
-<li><b>Songs:</b> change the song or its volume with the Songs button</li>
-<li><b>Sound:</b> starts low, change it with the Sound button</li>
-<li><b>Sky:</b> sunset turns into night by itself, or pick day. Hide the text for a clear view</li>
-<li><b>Look:</b> switch between normal and Roblox style, or turn around</li>
-<li><b>Sit and chai:</b> sit down, boil your chai with as much patti and cheeni as you like, then sip it</li>
+<li><b>Fireworks:</b> tap the sky, or choose Start fireworks in the Menu</li>
+<li><b>Letter:</b> open the envelope on the beach, or use the Letter button in the Menu</li>
+<li><b>Lantern:</b> Menu, Make a lantern, write your wish and light it</li>
+<li><b>Chai:</b> Menu, Make chai, add what you like, then sip it</li>
+<li><b>Sit:</b> Menu, Sit down</li>
+<li><b>Songs:</b> Menu, Songs, to change the song or its volume</li>
+<li><b>Sound:</b> Menu, Sound, for waves and fireworks</li>
+<li><b>Day:</b> Menu, Day. Watch for gulls and the baby turtles</li>
+<li><b>Look:</b> change her style or turn her around from the Menu</li>
+<li><b>Clear view:</b> Menu, Hide text</li>
 </ul><button id="go" type="button">Let's go</button></div>
 <button id="turn" type="button">Turn around</button>
 <button id="chai" type="button">Make chai</button>
@@ -1178,13 +1181,18 @@ function frame(t){
   x.drawImage(fx,0,0,W,H);
   x.globalCompositeOperation='source-over';
   greeting(t);
-  sea(t);redSea(t);lighthouse(t);birds(t);ships(t);dolphins(t);seaLife(t);moreSea(t);beach(t);shoreLife(t);babyTurtles(t);
+  sea(t);redSea(t);lighthouse(t);birds(t);ships(t);dolphins(t);seaLife(t);moreSea(t);beach(t);shoreLife(t);babyTurtles(t);window.extras&&extras();
   requestAnimationFrame(frame);
 }
 
 const at=e=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
 let dragging=false,pressAt=0;
-c.addEventListener('pointerdown',e=>{audio();mix.hidden=true;snd.setAttribute('aria-expanded',false);const[px,py]=at(e);if(py>H-(H-water)*.49){dragging=true;pressAt=performance.now();walkTo(px,py)}else launch(px,Math.min(py,deck-90*u))});
+c.addEventListener('pointerdown',e=>{const busy=['tray','mix','guide','brew','player','lbox','letter'].some(id=>{const el=document.getElementById(id);return el&&!el.hidden});audio();mix.hidden=true;snd.setAttribute('aria-expanded',false);const[px,py]=at(e);if(py>H-(H-water)*.49){dragging=true;pressAt=performance.now();walkTo(px,py)}else if(!busy)tap0={px,py,at:performance.now()}});
+// a firework only for a short, still tap on the sky, and not in rapid succession
+let tap0=null,lastTap=0;
+c.addEventListener('pointerup',e=>{if(!tap0)return;const[px,py]=at(e),now=performance.now();
+  if(now-tap0.at<350&&Math.hypot(px-tap0.px,py-tap0.py)<12&&py<water&&now-lastTap>700){lastTap=now;launch(px,Math.min(py,deck-90*u))}tap0=null});
+c.addEventListener('pointercancel',()=>tap0=null);
 c.addEventListener('pointermove',e=>{if(dragging)walkTo(...at(e))});
 for(const ev of ['pointerup','pointercancel'])addEventListener(ev,()=>{if(dragging&&performance.now()-pressAt>300)goal=null;dragging=false});
 addEventListener('keydown',e=>{
@@ -1397,7 +1405,8 @@ document.getElementById('ing').onclick=e=>{const k=e.target.dataset.k;if(k)add(k
 step.onclick=()=>{if(P.pour||!(P.water||P.milk))return;P.flame=false;P.stream=null;P.spilt=false;P.foam=0;P.pour=.001;note('Pouring…');buttons()};
 no.onclick=()=>{if(P.pour)return;reset();buttons()};
 const guide=document.getElementById('guide');
-document.getElementById('go').onclick=()=>guide.hidden=true;
+try{if(localStorage.getItem('guide-seen'))guide.hidden=true}catch(e){}
+document.getElementById('go').onclick=()=>{guide.hidden=true;try{localStorage.setItem('guide-seen','1')}catch(e){}};
 document.getElementById('help').onclick=()=>guide.hidden=false;
 document.getElementById('jump').onclick=jump;
 document.getElementById('words').onclick=e=>{noText=!noText;e.currentTarget.textContent=noText?'Show text':'Hide text'};
@@ -1633,6 +1642,104 @@ const use=()=>{w.style.fontFamily="'"+F[k][0]+"',cursive";w.style.fontSize=F[k][
 document.getElementById('fontl').addEventListener('click',e=>{e.stopPropagation();k=(k+1)%F.length;use();try{localStorage.setItem('letter-font',k)}catch(x){}});
 use();
 })();
+</script>
+<style>
+#lbtn{position:fixed;right:14px;top:calc(env(safe-area-inset-top,0px) + 68px)}
+#lbtn,#lbox button{z-index:2;min-height:44px;padding:0 18px;font:600 14px system-ui,-apple-system,sans-serif;color:#fff;background:#1b1124;border:1.5px solid #c9a3ff;border-radius:99px;cursor:pointer}
+body:not(.open) #lbtn{display:none}
+#lbox{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:5;width:min(300px,86vw);box-sizing:border-box;padding:20px;border-radius:22px;background:#160e1f;border:1.5px solid #f4a6d7;color:#f3e8ff;font:600 16px system-ui,-apple-system,sans-serif;text-align:center}
+#lbox[hidden]{display:none}
+#lbox textarea{width:100%;box-sizing:border-box;margin:12px 0;padding:10px;border-radius:12px;border:1px solid #c9a3ff;background:#241833;color:#fff;font:16px system-ui,-apple-system,sans-serif;resize:none}
+#lbox button+button{margin-left:8px;border-color:#6d5a85}
+</style>
+<button id="lbtn" type="button">Make a lantern</button>
+<div id="lbox" hidden><label for="wish">Write your wish</label><textarea id="wish" rows="3" maxlength="70"></textarea><button id="light" type="button">Light it</button><button id="nolight" type="button">Close</button></div>
+<script>
+{
+const $=id=>document.getElementById(id),box=$('lbox'),wish=$('wish'),FONT='system-ui,-apple-system,sans-serif';
+let mine=[],born=null,dots=null;
+$('lbtn').onclick=()=>{box.hidden=false;wish.focus()};
+$('nolight').onclick=()=>box.hidden=true;
+// keep the beach controls from swallowing what she types
+for(const ev of ['keydown','keyup'])wish.addEventListener(ev,e=>e.stopPropagation());
+$('light').onclick=()=>{const w=wish.value.trim();if(!w){wish.focus();return}mine.push({w,at:performance.now()});wish.value='';box.hidden=true};
+
+function lantern(l,now){
+  const age=(now-l.at)/1000;if(age>30)return false;
+  const lit=Math.min(1,Math.max(0,(age-1)/2)),rise=Math.max(0,age-4.5),up=Math.min(1,rise/25);
+  const k=Math.max(.85,Math.min(1.25,u))*(1-.72*up),px=W*.5+Math.sin(rise/2.4)*30*up+rise*1.5,py=H*.58-(H*.5)*Math.pow(up,.85)+Math.sin(age*2)*2;
+  x.save();x.globalAlpha=Math.min(1,age*2,(30-age)/5);
+  if(lit)glow(px,py,110*k,`rgba(214,150,255,${.55*lit})`);
+  x.translate(px,py);x.scale(k,k);x.rotate(Math.sin(age*1.3)*.04);
+  const g=x.createRadialGradient(0,28,4,0,0,78);
+  g.addColorStop(0,lit>.5?'#fff0d0':'#5a4670');g.addColorStop(.45,lit>.5?'#f4a6d7':'#4a3860');g.addColorStop(1,lit>.5?'#9b6fd6':'#2c2040');
+  x.fillStyle=g;x.beginPath();x.moveTo(-30,42);x.bezierCurveTo(-52,0,-48,-48,0,-52);x.bezierCurveTo(48,-48,52,0,30,42);x.fill();
+  x.strokeStyle='rgba(40,20,55,.3)';x.lineWidth=1;for(const r of [-18,18]){x.beginPath();x.moveTo(r*.6,42);x.quadraticCurveTo(r*1.8,-5,0,-52);x.stroke()}
+  x.fillStyle='#17101f';x.fillRect(-31,40,62,6);
+  // little bow on top
+  x.beginPath();x.moveTo(0,-51);x.quadraticCurveTo(-18,-66,-17,-50);x.quadraticCurveTo(-10,-45,0,-51);x.quadraticCurveTo(10,-45,17,-50);x.quadraticCurveTo(18,-66,0,-51);x.fill();
+  x.fillStyle='#f4a6d7';x.beginPath();x.arc(0,-51,3,0,TAU);x.fill();
+  if(lit){const f=1+Math.sin(age*14)*.12;x.fillStyle=`rgba(255,215,130,${lit})`;x.beginPath();x.ellipse(0,39,4*f,8*f,0,0,TAU);x.fill()}
+  // her wish, wrapped onto the paper
+  const lines=[''];x.font='600 9.5px '+FONT;
+  for(let word of l.w.split(/\s+/)){
+    const i=lines.length-1,next=(lines[i]+' '+word).trim();
+    if(!lines[i]||x.measureText(next).width<=66)lines[i]=next;else lines.push(word)}
+  x.fillStyle=lit>.5?'#2a1238':'#e9dcff';x.textAlign='center';x.textBaseline='middle';
+  lines.slice(0,5).forEach((t,i,a)=>x.fillText(t,0,-8+(i-(a.length-1)/2)*11.5,70));
+  x.restore();return true;
+}
+// midnight: fireworks that gather into her name, once per visit
+function nameDots(){
+  const c2=document.createElement('canvas');c2.width=300;c2.height=100;const q=c2.getContext('2d');
+  q.font='800 82px '+FONT;q.textAlign='center';q.textBaseline='middle';q.fillText('DIJA',150,54);
+  const d=q.getImageData(0,0,300,100).data,out=[];
+  for(let y=0;y<100;y+=5)for(let px=0;px<300;px+=5)if(d[(y*300+px)*4+3]>128)out.push([px-150,y-50]);
+  return out;
+}
+function midnight(now){
+  if(born===null&&!$('guide').hidden)return; // wait until she has closed the welcome guide
+  if(born===null){born=now;dots=nameDots();for(const f of [.2,.5,.8])launch(W*f,H*.16)}
+  const a=(now-born)/1000-1.2;
+  noText=a<7.5;
+  if(a<0||a>7.5)return;
+  const sc=Math.min(1.7,W*.86/300),cy=H*.27,go=1-Math.pow(1-Math.min(1,a/1.4),3),fall=Math.max(0,a-5);
+  x.save();x.globalCompositeOperation='lighter';
+  dots.forEach(([dx,dy],i)=>{
+    const px=W/2+dx*sc*go+Math.sin(i*7)*fall*9,py=cy+dy*sc*go+fall*fall*(10+i%7*3);
+    const al=Math.max(0,1-fall/2.5)*(.75+.25*Math.sin(now/90+i)),col=['201,163,255','244,166,215','255,255,255'][i%3];
+    x.fillStyle=`rgba(${col},${al*.25})`;x.beginPath();x.arc(px,py,5*sc,0,TAU);x.fill();
+    x.fillStyle=`rgba(${col},${al})`;x.beginPath();x.arc(px,py,1.9*sc,0,TAU);x.fill();
+  });
+  x.restore();
+}
+window.extras=()=>{const now=performance.now();midnight(now);mine=mine.filter(l=>lantern(l,now))};
+}
+</script>
+<style>
+#menu,#jump{font:600 14px system-ui,-apple-system,sans-serif!important;color:#fff!important;background:rgba(22,14,31,.72)!important;border:1px solid rgba(201,163,255,.5)!important;border-radius:99px!important;min-height:44px!important;padding:0 18px!important;cursor:pointer}
+#menu{position:fixed;right:14px;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:6}
+#jump{bottom:calc(env(safe-area-inset-bottom,0px) + 24px)!important}
+body:not(.open) #menu,body:not(.open) #tray{display:none}
+#tray{position:fixed;right:14px;top:calc(env(safe-area-inset-top,0px) + 66px);z-index:6;width:min(260px,calc(100vw - 28px));max-height:60%;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px;box-sizing:border-box;border-radius:18px;background:rgba(22,14,31,.94);border:1px solid rgba(201,163,255,.35)}
+#tray[hidden]{display:none}
+#tray>button{position:static!important;margin:0!important;width:100%;min-height:44px!important;padding:0 6px!important;justify-content:center;font:600 13px system-ui,-apple-system,sans-serif!important;letter-spacing:0!important;color:#f3e8ff!important;background:rgba(201,163,255,.12)!important;border:0!important;border-radius:12px!important;box-shadow:none!important;transform:none!important}
+body>p{transition:opacity 1s}
+</style>
+<button id="menu" type="button" aria-expanded="false">Menu</button><div id="tray" hidden></div>
+<script>
+{
+const menu=document.getElementById('menu'),tray=document.getElementById('tray');
+for(const id of ['openl','lbtn','songs','snd','chai','sit','tod','fw','look','turn','words','help']){const b=document.getElementById(id);if(b)tray.appendChild(b)}
+const help=document.getElementById('help');if(help){help.textContent='How to play';help.style.gridColumn='1/-1'}
+const set=open=>{tray.hidden=!open;menu.setAttribute('aria-expanded',open);menu.textContent=open?'Close':'Menu'};
+menu.onclick=()=>set(tray.hidden);
+tray.addEventListener('click',e=>{if(e.target.closest('button'))set(false)});
+document.getElementById('c').addEventListener('pointerdown',()=>set(false));
+// the bottom hint fades once she has had time to read it
+const hint=document.querySelector('body>p');
+const wait=setInterval(()=>{if(hint&&document.body.classList.contains('open')){clearInterval(wait);setTimeout(()=>hint.style.opacity=0,8000)}},1000);
+}
 </script>
 </body>
 </html>
