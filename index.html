@@ -95,6 +95,7 @@ body:not(.open) #tod,body:not(.open) #toast{display:none}
 #toast[hidden]{display:none}
 #words{position:fixed;right:14px;top:calc(env(safe-area-inset-top,0px) + 118px);z-index:2;min-height:44px;padding:0 18px;font:600 14px Georgia,serif;color:#fff;background:linear-gradient(135deg,#a4643f,#5a3250);border:1px solid rgba(255,225,200,.45);border-radius:99px}
 body:not(.open) #words{display:none}
+#brew{width:min(320px,92vw);padding:14px;top:50%;box-sizing:border-box;max-height:96%;overflow:auto}#potc{position:static!important;height:auto!important;display:block;width:100%;max-width:260px;margin:26px auto 6px}#ing{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:10px}#ing button{min-height:40px;border-radius:12px;border:1px solid rgba(255,225,200,.35);background:#ffffff14;color:#fff;font:14px Georgia,serif;cursor:pointer;touch-action:manipulation}#ing button.on{background:#a4643f}#step:disabled{opacity:.45}#step,#no{padding:0 16px}
 </style>
 </head>
 <body>
@@ -143,15 +144,16 @@ body:not(.open) #words{display:none}
 <li><b>Sound:</b> starts low, change it with the Sound button</li>
 <li><b>Sky:</b> sunset turns into night by itself, or pick day. Hide the text for a clear view</li>
 <li><b>Look:</b> switch between normal and Roblox style, or turn around</li>
-<li><b>Sit and chai:</b> sit down, make chai with as much pati and sugar as you like, then sip it</li>
+<li><b>Sit and chai:</b> sit down, boil your chai with as much patti and cheeni as you like, then sip it</li>
 </ul><button id="go" type="button">Let's go</button></div>
 <button id="turn" type="button">Turn around</button>
 <button id="chai" type="button">Make chai</button>
 <div id="brew" hidden role="dialog" aria-label="Make chai">
 <button id="brewx" type="button" aria-label="Close">×</button>
-<div id="pot"><b></b><i></i><i></i><i></i></div>
+<canvas id="potc"></canvas>
 <div id="msg" aria-live="polite"></div>
-<button id="step" type="button"></button> <button id="no" type="button">No, skip</button>
+<div id="ing"><button type="button" data-k="water">Water</button><button type="button" data-k="patti">Patti</button><button type="button" data-k="milk">Milk</button><button type="button" data-k="sugar">Cheeni</button><button type="button" data-k="elaichi">Elaichi</button><button type="button" data-k="flame">Light flame</button></div>
+<button id="step" type="button">Pour the chai</button> <button id="no" type="button">Start again</button>
 </div>
 <p>Sky: fireworks · Sand: walk</p>
 <script>
@@ -1068,53 +1070,85 @@ const mix=document.getElementById('mix'),snd=document.getElementById('snd');
 snd.onclick=()=>{mix.hidden=!mix.hidden;snd.setAttribute('aria-expanded',!mix.hidden);audio()};
 mix.oninput=e=>{const k=e.target.dataset.v;vol[k]=e.target.value/100;audio();const bus=k=='fx'?fxBus:seaBus;if(bus)bus.gain.value=vol[k]};
 
-const chaiBtn=document.getElementById('chai'),brew=document.getElementById('brew'),step=document.getElementById('step'),msg=document.getElementById('msg'),pot=document.getElementById('pot'),liquid=pot.firstElementChild;
-const ITEMS=['water','tea leaves','elaichi','milk','sugar'];
+const chaiBtn=document.getElementById('chai'),brew=document.getElementById('brew'),step=document.getElementById('step'),msg=document.getElementById('msg');
 const no=document.getElementById('no');
-let stage=0,added=[];
-let chaiCol='#a4643f';
-function taste(){
-  const[water,tea,elaichi,milk,sugar]=added,sweet=!sugar?' Pheeki, no sugar.':sugar>=3?` Very sweet, ${sugar} spoons!`:' Sweet.',kadak=tea>=3?' Extra kadak.':tea===1?' Light.':'',scent=elaichi?' Smells of elaichi.':'';
-  if(!tea)return(milk?(water?'Just milky water':'Just warm milk'):'Just hot water')+', no tea leaves. Not really chai!'+(sugar?' Sweet, though.':'')+scent;
-  return(!milk?'Black tea, no milk.':!water?'Doodh patti, rich and milky.':'Proper chai.')+kadak+sweet+(elaichi?scent:' No elaichi.');
-}
+let chaiCol='#a4643f',P,raf=0,prevT=0;
+const cv=document.getElementById('potc'),g=cv.getContext('2d');cv.width=520;cv.height=440;
 let toastT;
 function say(text){const t=document.getElementById('toast');t.textContent=text;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
-function show(){
-  const [water,tea,,milk,sugar]=added,wet=water||milk,done=stage===5;
-  no.hidden=done;
-  step.textContent=done?(wet?'Pour the chai':'Start again'):'Yes, add';
-  msg.textContent=done?(wet?taste():'The pot needs water or milk.'):`Add ${ITEMS[stage]}?`;
-  liquid.style.height=(wet?(water?35:0)+(milk?27:0)+(tea?2:0)+(sugar?2:0):0)+'px';
-  liquid.style.backgroundColor=milk?(tea?'#c98d5c':'#f3ead8'):(tea?'#6b2f1c':'#8fc4e8');
-  pot.classList.toggle('boil',done&&!!wet);
-  if(tea)liquid.style.backgroundColor=(milk?['#d9a878','#c98d5c','#a96f42','#8a532e']:['#8a4526','#6b2f1c','#4a1f12','#32140b'])[Math.min(tea,4)-1];
-  no.textContent='No, skip';
-  if(spoons()){
-    const n=added[stage]||0,name=stage===1?'Pati':'Sugar';
-    step.textContent=n?'One more spoon':'Add 1 spoon';
-    if(n){no.textContent='Done';msg.textContent=`${name}: ${n} spoon${n>1?'s':''}${n===10?'. That is plenty!':''}`}
-    else msg.textContent=`Add ${ITEMS[stage]}?`;
+const rn=(a,b)=>a+Math.random()*(b-a),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),blend=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),rgb=c=>'rgb('+c.map(Math.round)+')';
+function ramp(s,st){for(let i=1;i<st.length;i++)if(s<=st[i][0])return blend(hex(st[i-1][1]),hex(st[i][1]),cl((s-st[i-1][0])/(st[i][0]-st[i-1][0]),0,1));return hex(st[st.length-1][1])}
+function colour(){const s=P.str,black=ramp(s,[[0,'#a9d3ea'],[.25,'#d9a45c'],[.9,'#b0561f'],[2.2,'#63250f'],[5,'#2b0e06']]),milky=ramp(s,[[0,'#f6eedc'],[.3,'#ead2ae'],[1,'#d3a070'],[2,'#b87945'],[3.2,'#9a5c31'],[5,'#74401f']]);
+  return P.water?blend(black,milky,cl(P.mix*1.5,0,1)):milky}
+function reset(){P={water:0,milk:0,lvlW:0,lvlM:0,patti:0,sugar:0,elaichi:0,flame:false,temp:0,ext:0,str:0,mix:0,foam:0,pour:0,stream:null,bits:[],leaves:[],spilt:false};note('Water first, then patti. Light the flame and watch.')}
+const note=t=>msg.textContent=t,level=()=>P.lvlW*52+P.lvlM*42;
+function drop(kind,n){for(let i=0;i<n;i++)P.bits.push({kind,x:rn(105,150),y:rn(-30,20),v:rn(20,60)})}
+function add(k){if(P.pour)return;
+  if(k==='flame'){P.flame=!P.flame;if(P.flame){hiss('lowpass',300,900,.15,2);note(P.water||P.milk?'Heating…':'The pot is empty. Add water.')}else note('Flame off.')}
+  else if(k==='water'||k==='milk'){if(P[k])return note('Already added.');P[k]=1;P.stream={k,t:1.1};P.temp*=.5;note(k==='milk'?'Doodh going in…':'Pani going in…')}
+  else if(k==='patti'){if(P.patti>=6)return note('That is plenty of patti!');P.patti++;drop('patti',26);note('Patti: '+P.patti+' spoon'+(P.patti>1?'s':''))}
+  else if(k==='sugar'){if(P.sugar>=10)return note('That is plenty!');P.sugar++;drop('sugar',18);note('Cheeni: '+P.sugar+' spoon'+(P.sugar>1?'s':''))}
+  else{if(P.elaichi>=4)return;P.elaichi++;drop('elaichi',2);note('Elaichi in. Smells lovely.')}
+  buttons()}
+function buttons(){for(const b of document.querySelectorAll('#ing button')){const k=b.dataset.k;b.classList.toggle('on',k==='flame'?P.flame:!!P[k]);if(k==='flame')b.textContent=P.flame?'Flame off':'Light flame'}
+  step.disabled=!!P.pour||!(P.water||P.milk)}
+function update(dt){
+  const wet=P.lvlW+P.lvlM>.05;
+  if(P.stream){const k=P.stream.k==='water'?'lvlW':'lvlM';P[k]=Math.min(1,P[k]+dt);if((P.stream.t-=dt)<=0)P.stream=null}
+  P.temp=cl(P.temp+(P.flame&&wet?dt*.28:-dt*.08),0,1);
+  if(P.patti&&wet)P.ext=Math.min(1,P.ext+dt*(P.temp>.85?.13:.015+P.temp*.02));
+  P.str+=(P.patti*P.ext*(P.water?1:.8)-P.str)*Math.min(1,dt*1.5);
+  P.mix+=((P.lvlM/(P.lvlW+P.lvlM||1))-P.mix)*Math.min(1,dt*(P.flame?1.6:.7));
+  const was=P.foam;P.foam=cl(P.foam+(P.temp>.97&&P.flame&&P.milk?dt*7:-dt*24),0,150-level());
+  if(P.foam>=149-level()&&P.milk&&!P.spilt){P.spilt=true;note('Ubal gayi! Turn the flame off!')}
+  if(was>10&&!P.flame&&P.foam<=10)P.spilt=false;
+  for(const b of P.bits){b.v+=260*dt;b.y+=b.v*dt}
+  P.bits=P.bits.filter(b=>{if(b.y<190-level())return true;if(b.kind!=='sugar')P.leaves.push({x:rn(-62,62),y:Math.random(),p:rn(0,6.3),k:b.kind});return false});
+  if(P.leaves.length>170)P.leaves.splice(0,P.leaves.length-170);
+}
+function potPath(){g.beginPath();g.moveTo(55,70);g.lineTo(55,150);g.quadraticCurveTo(55,190,95,190);g.lineTo(165,190);g.quadraticCurveTo(205,190,205,150);g.lineTo(205,70)}
+function draw(t){
+  g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,260,220);
+  const pr=P.pour?cl(P.pour/2.2,0,1):0,tilt=P.pour?Math.min(1,pr*3)*.75:0,lv=level()*(1-pr*.75),col=colour(),top=190-lv;
+  if(P.flame&&!P.pour)for(let i=0;i<9;i++){const fx=78+i*13,h=14+Math.sin(t*17+i*2.1)*4+rn(0,3);for(const [c,k] of [['#3f7bff',1],['#ffb03a',.55]]){g.fillStyle=c;g.beginPath();g.moveTo(fx-6*k,212);g.quadraticCurveTo(fx-5*k,212-h*k*.6,fx,212-h*k);g.quadraticCurveTo(fx+5*k,212-h*k*.6,fx+6*k,212);g.fill()}}
+  g.fillStyle='#55596a';g.fillRect(65,212,130,6);
+  g.save();if(tilt){g.translate(205,70);g.rotate(tilt);g.translate(-205,-70)}
+  g.fillStyle='#ffffff14';potPath();g.fill();
+  g.save();potPath();g.clip();
+  const amp=1+P.temp*3,wave=x=>top+Math.sin(x*.09+t*6)*amp*.6+Math.sin(x*.23-t*9)*amp*.4;
+  if(lv>1){g.fillStyle=rgb(col);g.beginPath();g.moveTo(55,200);for(let x=55;x<=205;x+=4)g.lineTo(x,wave(x));g.lineTo(205,200);g.fill();
+    const sh=g.createLinearGradient(55,0,205,0);sh.addColorStop(0,'#0005');sh.addColorStop(.3,'#fff2');sh.addColorStop(1,'#0006');g.fillStyle=sh;g.fillRect(55,top,150,200-top);
+    if(P.stream&&P.stream.k==='milk')for(let i=0;i<5;i++){g.strokeStyle='#fff7ea'+'66';g.lineWidth=6;g.beginPath();g.arc(130+Math.sin(t*3+i)*30,top+15+i*9,12+i*5,t*4+i,t*4+i+3);g.stroke()}
+    if(P.temp>.45)for(let i=0;i<P.temp*26;i++){const p=(t*(.6+i%5*.17)+i*.37)%1;g.strokeStyle='#fff9';g.lineWidth=1;g.beginPath();g.arc(65+(i*47)%130+Math.sin(t*5+i)*3,188-p*lv,1.5+(i%4)*p*1.6,0,7);g.stroke()}
   }
+  for(const q of P.leaves){const roll=P.temp*P.temp,y=lv<2?186:190-lv*cl(q.y*(1-roll)+roll*(.5+.5*Math.sin(t*(2+q.p*.4)+q.p*3)),.04,.96),x=130+q.x+Math.sin(t*2*(.3+roll)+q.p)*(2+roll*12);g.fillStyle=q.k==='patti'?'#2a1006':'#8fae4a';g.beginPath();g.ellipse(x,y,q.k==='patti'?2:4,q.k==='patti'?1.3:2.6,q.p+t*roll*3,0,7);g.fill()}
+  if(P.foam>1){const ft=top-P.foam,fc=blend(col,[255,246,226],.55);g.fillStyle=rgb(fc);g.fillRect(55,ft,150,P.foam+2);for(let i=0;i<40;i++){g.fillStyle=rgb(blend(fc,[255,255,255],(i%3)*.18));g.beginPath();g.arc(57+(i*31)%148,ft+(i%4)*3+Math.sin(t*8+i)*2,3+i%5,0,7);g.fill()}}
+  g.restore();
+  g.strokeStyle='#dfe3ec';g.lineWidth=5;g.lineCap='round';potPath();g.stroke();g.strokeStyle='#8a8fa0';g.lineWidth=11;g.beginPath();g.moveTo(52,82);g.lineTo(8,72);g.stroke();
+  g.restore();
+  if(P.spilt&&P.foam>20)for(let i=0;i<10;i++){const p=(t*1.4+i*.1)%1;g.fillStyle=rgb(blend(col,[255,246,226],.5));g.beginPath();g.arc(i%2?208+p*5:52-p*5,70+p*130,3,0,7);g.fill()}
+  for(const b of P.bits){g.fillStyle=b.kind==='sugar'?'#fff':b.kind==='patti'?'#4a2412':'#9dbb55';g.fillRect(b.x,b.y,b.kind==='elaichi'?7:3,b.kind==='elaichi'?5:3)}
+  if(P.stream){g.strokeStyle=P.stream.k==='milk'?'#f8f1e2':'#a9d3eacc';g.lineWidth=9+Math.sin(t*30);g.beginPath();g.moveTo(96,-5);g.quadraticCurveTo(130,20,130,top);g.stroke()}
+  if(P.pour){if(pr>.22&&pr<.95){g.strokeStyle=rgb(col);g.lineWidth=7;g.beginPath();g.moveTo(218,118);g.quadraticCurveTo(232,130,230,208-pr*32);g.stroke()}
+    g.fillStyle=rgb(col);g.fillRect(214,212-pr*34,32,pr*34);g.strokeStyle='#f6ead2';g.lineWidth=3;g.strokeRect(213,174,34,39);g.beginPath();g.arc(248,192,9,-1.5,1.5);g.stroke()}
+  if(P.temp>.35&&lv>1)for(let i=0;i<7;i++){const p=(t*.35+i/7)%1;g.fillStyle='rgba(255,255,255,'+(1-p)*p*P.temp*.6+')';g.beginPath();g.arc(85+i*15+Math.sin(p*7+i)*9,top-P.foam-8-p*70,5+p*13,0,7);g.fill()}
 }
-const spoons=()=>stage===1||stage===4;
-function nextItem(){
-  stage++;show();
-  if(stage===5&&(added[0]||added[3]))hiss('lowpass',300,900,.15,2);
-}
+function loop(ms){if(brew.hidden){raf=0;return}
+  const dt=Math.min(.05,(ms-prevT)/1000||0);prevT=ms;update(dt);
+  if(P.pour){P.pour+=dt;if(P.pour>2.5){brew.hidden=true;raf=0;chaiCol=rgb(colour());cup=4;grabT=performance.now();chaiBtn.textContent='Sip chai';return}}
+  draw(ms/1000);
+  if(!P.pour&&!P.spilt&&P.patti&&P.ext>.99&&P.flame)note('Colour is ready. Pour when you like.');
+  raf=requestAnimationFrame(loop)}
 chaiBtn.onclick=()=>{
   if(grabT||doneT||sipT)return;
-  if(cup){sipT=performance.now();const[,tea,,milk,sugar]=added;
-    say(!tea?'Hmm… where is the chai?':!sugar?'Uff, pheeki!':sugar>=4?'Bohat meethi!':tea>=3?'Kadak!':!milk?'Strong one!':'Mmm, perfect.');return}
-  stage=0;added=[];show();brew.hidden=false;
+  if(cup){sipT=performance.now();
+    say(!P.patti?'Hmm… where is the chai?':!P.sugar?'Uff, pheeki!':P.sugar>=4?'Bohat meethi!':P.str>=2.5?'Kadak!':!P.milk?'Strong one!':'Mmm, perfect.');return}
+  reset();brew.hidden=false;buttons();if(!raf){prevT=performance.now();raf=requestAnimationFrame(loop)}
 };
-step.onclick=()=>{
-  if(spoons()){added[stage]=Math.min(10,(added[stage]||0)+1);show();return}
-  if(stage<5){added[stage]=true;nextItem();return}
-  if(!(added[0]||added[3])){stage=0;added=[];show();return}
-  brew.hidden=true;chaiCol=liquid.style.backgroundColor;cup=4;grabT=performance.now();chaiBtn.textContent='Sip chai';
-};
-no.onclick=()=>{added[stage]=added[stage]||0;nextItem()};
+document.getElementById('ing').onclick=e=>{const k=e.target.dataset.k;if(k)add(k)};
+step.onclick=()=>{if(P.pour||!(P.water||P.milk))return;P.flame=false;P.stream=null;P.spilt=false;P.foam=0;P.pour=.001;note('Pouring…');buttons()};
+no.onclick=()=>{if(P.pour)return;reset();buttons()};
 const guide=document.getElementById('guide');
 document.getElementById('go').onclick=()=>guide.hidden=true;
 document.getElementById('help').onclick=()=>guide.hidden=false;
