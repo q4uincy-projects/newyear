@@ -140,16 +140,17 @@ body:not(.open) #words{display:none}
 <div id="guide" role="dialog" aria-label="How to play"><h2>Welcome, Dija</h2><ul>
 <li><b>Walk:</b> tap or drag on the sand, or hold W A S D or the arrow keys</li>
 <li><b>Jump:</b> the Jump button or Space</li>
-<li><b>Fireworks:</b> tap the sky, or choose Start fireworks in the Menu</li>
-<li><b>Letter:</b> open the envelope on the beach, or use the Letter button in the Menu</li>
-<li><b>Lantern:</b> Menu, Make a lantern, write your wish and light it</li>
-<li><b>Chai:</b> Menu, Make chai, add what you like, then sip it</li>
-<li><b>Sit:</b> Menu, Sit down</li>
-<li><b>Songs:</b> Menu, Songs, to change the song or its volume</li>
-<li><b>Sound:</b> Menu, Sound, for waves and fireworks</li>
-<li><b>Day:</b> Menu, Day. Watch for gulls and the baby turtles</li>
-<li><b>Look:</b> change her style or turn her around from the Menu</li>
-<li><b>Clear view:</b> Menu, Hide text</li>
+<li><b>Fireworks:</b> tap the sky, or use Start fireworks</li>
+<li><b>Letter:</b> open the envelope on the beach, or use the Letter button</li>
+<li><b>Lantern:</b> More, Make a lantern, write your wish and light it</li>
+<li><b>Chai:</b> Tap Make chai, add what you like, then sip it</li>
+<li><b>Sit:</b> More, Sit down</li>
+<li><b>Songs:</b> More, Songs, to change the song or its volume</li>
+<li><b>Sound:</b> More, Sound, for waves and fireworks</li>
+<li><b>Day:</b> Tap Day. Watch for gulls and the baby turtles</li>
+<li><b>Look:</b> change her style or turn her around from More</li>
+<li><b>Greeting:</b> at night, tap the words to hide them and tap there again to bring them back</li>
+<li><b>Clear view:</b> More, Hide text</li>
 </ul><button id="go" type="button">Let's go</button></div>
 <button id="turn" type="button">Turn around</button>
 <button id="chai" type="button">Make chai</button>
@@ -162,7 +163,7 @@ body:not(.open) #words{display:none}
 </div>
 <p>Sky: fireworks · Sand: walk</p>
 <script>
-const c=document.getElementById('c'),x=c.getContext('2d');
+const c=document.getElementById('c');let x=c.getContext('2d');
 const make=()=>document.createElement('canvas');
 const bg=make(),fx=make(),f=fx.getContext('2d');
 let W,H,D,u,water,deck,girlX;
@@ -718,22 +719,41 @@ const fleet=[
 ];
 // [which ship, start in seconds, start x, direction, depth into the sea, size]
 const voyages=[[1,0,.3,1,.05,.8],[0,6,.82,-1,.17,1],[2,14,.78,-1,.07,.9],[4,23,.2,1,.11,1],[3,31,.64,1,.19,1],[0,37,.12,1,.08,.75]];
+const hull=document.createElement('canvas');
 function ships(t){
   const h=H-water;
   for(const [n,start,fx0,dir,d,size] of [...voyages].sort((a,b)=>a[4]-b[4])){
     const q=(t/1000-start+44)%44;if(q>15)continue;
-    const far=Math.max(0,(q-4)/11),a=Math.min(1,q/1.5,(15-q)/5),k=size*Math.max(.75,Math.min(1.5,u))*(1-.6*far);
+    const far=Math.max(0,(q-4)/11),a=Math.min(1,q/1.5,(15-q)/5),k=Math.max(.9,size)*Math.max(.95,Math.min(1.5,u))*(1-.45*far);
     const px=W*(fx0+dir*.017*q),py=water+h*(d*(1-.85*far)+.008),bob=Math.sin(t/650+start)*1.2*k,tilt=Math.sin(t/900+start)*.018;
-    x.save();x.translate(px,py);
-    // broken reflection
-    x.save();x.scale(dir*k,-k*.6);x.globalAlpha=a*.22;x.beginPath();for(let y=-2;y>-70;y-=5)x.rect(-60,y,120,2.6);x.clip();x.translate(Math.sin(t/300+start)*1.5,0);fleet[n]();x.restore();
-    // wake behind the stern
+    // drawn off-screen first so light and haze can be laid over the whole ship
+    const S=k*D,cw=Math.ceil(130*S)+2,ch=Math.ceil(90*S)+2;
+    if(hull.width<cw||hull.height<ch){hull.width=cw;hull.height=ch}
+    const main=x;x=hull.getContext('2d');
+    x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,hull.width,hull.height);x.setTransform(S*dir,0,0,S,65*S,80*S);
+    fleet[n]();
+    x.globalCompositeOperation='source-atop';
+    const dusk=1-day,shade=x.createLinearGradient(0,-60,0,2);
+    shade.addColorStop(0,`rgba(150,70,80,${.3*dusk+.05})`);shade.addColorStop(1,`rgba(40,18,40,${.55*dusk+.15})`);
+    x.fillStyle=shade;x.fillRect(-70,-85,140,95);
+    x.fillStyle=day>.5?`rgba(150,185,215,${.1+.4*far})`:`rgba(190,100,105,${(.12+.45*far)*(1-night)})`;x.fillRect(-70,-85,140,95);
+    x.globalCompositeOperation='source-over';x=main;
+    const sink=2.5*k; // the bottom of the hull is under the surface
+    const draw=(dx,dy,sx,sy,sw,sh)=>x.drawImage(hull,sx,sy,sw,sh,px-65*k+dx,py-80*k+dy,sw/D,sh/D);
+    x.save();x.globalAlpha=a;
+    // reflection in wavering strips
+    for(let i=0;i<14;i++){const sy=(80-4*(i+1))*S;if(sy<0)break;
+      x.globalAlpha=a*.34*(1-i/14);
+      x.drawImage(hull,0,sy,cw,4*S,px-65*k+Math.sin(t/260+i*1.7)*(1+i*.45)*k,py+i*2.6*k,cw/D,2*k)}
+    x.globalAlpha=a;
+    x.save();x.beginPath();x.rect(px-70*k,py-100*k,140*k,100*k);x.clip();
+    x.translate(px,py);x.rotate(tilt);x.translate(-px,-py);draw(0,bob+sink,0,0,cw,ch);x.restore();
+    // little waves lapping over the waterline
     x.lineCap='round';
-    for(let i=0;i<7;i++){const w=(i*9+t/90)%63;x.strokeStyle=`rgba(255,232,220,${a*.5*(1-w/63)})`;x.lineWidth=1.3*k;x.beginPath();x.moveTo(-dir*(26+w)*k,(i%3-1)*2.2*k);x.lineTo(-dir*(34+w)*k,(i%3-1)*2.2*k);x.stroke()}
-    x.translate(0,bob);x.scale(dir*k,k);x.rotate(tilt);x.globalAlpha=a;fleet[n]();
+    for(let i=0;i<22;i++){const o=((i*29+t/70)%88)-44,w=(4+i%4*3)*k,yy=py+(i%3-1)*1.4*k+Math.sin(t/300+i)*.6;
+      x.strokeStyle=i%2?`rgba(255,215,195,${a*.5})`:`rgba(110,50,65,${a*.55})`;x.lineWidth=(.8+i%3*.4)*k;
+      x.beginPath();x.moveTo(px+o*k,yy);x.lineTo(px+o*k+w,yy);x.stroke()}
     x.restore();
-    // foam along the hull
-    x.strokeStyle=`rgba(255,238,228,${a*.55})`;x.lineWidth=1.4*k;x.beginPath();x.ellipse(px,py+k,34*k,2*k,0,0,Math.PI);x.stroke();
   }
 }
 // a shark fin cruising, and a whale's tail that rises and dives
@@ -807,39 +827,79 @@ function babyTurtles(t){
   wing(1,'#dfe6ef');
   x.restore();
 }
+function humpback(px,base,w){
+  const k=Math.max(.9,Math.min(1.5,u)),up=Math.sin(Math.PI*w/7);
+  x.save();x.translate(px,base);x.scale(k,k);
+  if(w>.8&&w<3.2){const b=(w-.8)/2.4;for(let i=0;i<46;i++){const r=(i*.618)%1;x.fillStyle=`rgba(255,232,222,${(1-b)*.5})`;x.beginPath();x.arc(27+(r-.5)*26*b+Math.sin(i)*2,-13-((i*.377)%1)*34*Math.min(1,b*2.5)+b*b*12,.8+r*1.4,0,TAU);x.fill()}}
+  x.save();x.beginPath();x.rect(-80,-60,170,60);x.clip();x.translate(0,(1-up)*19);
+  const g=x.createLinearGradient(0,-17,0,2);g.addColorStop(0,'#4a3550');g.addColorStop(1,'#1b1426');
+  x.fillStyle=g;x.beginPath();x.moveTo(-48,2);x.bezierCurveTo(-34,-4,-26,-9,-17,-10);x.quadraticCurveTo(-15,-19,-9,-17);x.quadraticCurveTo(-9,-13,-5,-12);x.bezierCurveTo(10,-16,24,-16,31,-12);x.quadraticCurveTo(45,-8,52,2);x.fill();
+  x.strokeStyle='rgba(255,165,130,.6)';x.lineWidth=1;x.beginPath();x.moveTo(-5,-12);x.bezierCurveTo(10,-16,24,-16,31,-12);x.quadraticCurveTo(45,-8,50,0);x.stroke();
+  x.restore();
+  x.strokeStyle=`rgba(255,232,220,${.65*up})`;x.lineWidth=1.3;for(let i=0;i<9;i++){const q=-52+i*12;x.beginPath();x.moveTo(q,Math.sin(i+w*4));x.lineTo(q+9,Math.sin(i+w*4+1));x.stroke()}
+  x.restore();
+}
+const blob=(col,px,py,rx,ry,a=0)=>{x.fillStyle=col;x.beginPath();x.ellipse(px,py,rx,ry,a,0,TAU);x.fill()};
+const shade=(y0,y1,a,b)=>{const g=x.createLinearGradient(0,y0,0,y1);g.addColorStop(0,a);g.addColorStop(1,b);return g};
 function seaLife(t){
-  const h=H-water;
-  pic('\uD83D\uDC22',W*(.5+.3*Math.sin(t/19000)),water+h*.36+Math.sin(t/900)*2,26*u,.9,Math.cos(t/19000)>0);
+  const h=H-water,k=Math.max(.8,Math.min(1.4,u));
+  // turtle: only the top of its shell and its head break the surface
+  const dir=Math.cos(t/19000)>0?1:-1;
+  x.save();x.translate(W*(.5+.3*Math.sin(t/19000)),water+h*.36+Math.sin(t/900)*1.5);x.scale(dir*k,k);
+  x.save();x.beginPath();x.rect(-40,-30,80,30);x.clip();
+  blob(shade(-9,2,'#6b6a45','#2b2a22'),0,1,15,10);
+  x.strokeStyle='rgba(20,18,12,.55)';x.lineWidth=.8;for(const q of [-7,0,7]){x.beginPath();x.moveTo(q,1);x.quadraticCurveTo(q*.9,-6,q*.5,-9);x.stroke()}
+  blob(shade(-8,0,'#8a8260','#3c3828'),19,-2,5,3.6,-.25);blob('#0d0b08',21,-3,.8,.8);
+  x.restore();
+  x.strokeStyle='rgba(255,226,210,.6)';x.lineWidth=1;for(const [a,b,y] of [[-30,-12,1],[-6,14,1.6],[17,27,1],[-42,-28,3]]){x.beginPath();x.moveTo(a,y);x.lineTo(b,y);x.stroke()}
+  x.restore();
+  // a silver fish leaping
   const q=(t%9000)/1400;
-  if(q<1)pic('\uD83D\uDC1F',W*(.72+.08*q),water+h*.32-Math.sin(q*Math.PI)*34*u,22*u,1,true,(q-.5)*1.6);
+  if(q<1){x.save();x.translate(W*(.72+.08*q),water+h*.32-Math.sin(q*Math.PI)*34*u);x.rotate((q-.5)*1.8);x.scale(k,k);
+    x.fillStyle=shade(-4,4,'#3f4f66','#e6dfe2');x.beginPath();x.moveTo(11,0);x.quadraticCurveTo(2,-6,-8,-1);x.lineTo(-14,-5);x.quadraticCurveTo(-11,0,-14,5);x.lineTo(-8,1);x.quadraticCurveTo(2,5,11,0);x.fill();blob('#10131c',7,-1,.9,.9);x.restore()}
   const w=((t+5000)%23000)/1000;
-  if(w<7)pic('\uD83D\uDC33',W*.24,water+h*.14+Math.sin(w/2)*3,34*u,Math.min(1,w,7-w),false);
+  if(w<7)humpback(W*.24+w*7,water+h*.14,w);
 }
 function shoreLife(t){
-  const h=H-water;
-  pic('\uD83D\uDC1A',W*.62,water+h*.86,20*u,.95);
-  pic('\uD83E\uDDAD',W*.86,water+h*.64+Math.sin(t/1300),38*u,1);
-  pic('\uD83D\uDC19',W*.45+Math.sin(t/4000)*14,water+h*.93,24*u,1,false,Math.sin(t/500)*.08);
+  const h=H-water,k=Math.max(.85,Math.min(1.4,u)),breath=Math.sin(t/900);
+  // a seal resting on the sand
+  x.save();x.translate(W*.86,water+h*.66);x.scale(k,k);
+  blob('rgba(28,14,10,.45)',0,9,31,5);
+  const coat=shade(-20,10,'#8d7f7c','#41363a');x.fillStyle=coat;
+  x.beginPath();x.moveTo(-17,-8);x.bezierCurveTo(-28,-20,-14,-24,-7,-15);x.bezierCurveTo(2,-12-breath,20,-6-breath,27,5);x.lineTo(36,3);x.quadraticCurveTo(32,8,37,11);x.lineTo(24,9);x.bezierCurveTo(10,12,-10,11,-17,6);x.quadraticCurveTo(-22,0,-17,-8);x.fill();
+  blob(coat,-17,-12,8,7,-.3);blob('#a89a95',-23,-9,4,3,-.3);blob('#140c0e',-26,-10,1.5,1.2);blob('#140c0e',-18,-14,1.2,1.2);
+  x.fillStyle='#3a2f33';x.beginPath();x.moveTo(-9,3);x.quadraticCurveTo(-17,12,-24,11);x.quadraticCurveTo(-13,5,-2,5);x.fill();
+  x.strokeStyle='rgba(235,220,210,.55)';x.lineWidth=.5;for(const d of [-2,0,2]){x.beginPath();x.moveTo(-24,-8);x.lineTo(-31,-8+d);x.stroke()}
+  for(let i=0;i<26;i++)blob('rgba(45,35,40,.35)',-8+(i*11)%31,-6+(i*7)%12,1.1,.8);
+  x.strokeStyle='rgba(255,180,140,.55)';x.lineWidth=1;x.beginPath();x.moveTo(-7,-15);x.bezierCurveTo(2,-12-breath,20,-6-breath,27,5);x.stroke();
+  x.restore();
+  // a shell half sunk in the sand
+  x.save();x.translate(W*.55,water+h*.93);x.scale(k,k*.7);blob('rgba(28,14,10,.4)',1,1,9,3);
+  x.fillStyle=shade(-9,1,'#e8cdb8','#9a735f');x.beginPath();x.arc(0,0,8,Math.PI,TAU);x.fill();
+  x.strokeStyle='rgba(100,65,50,.6)';x.lineWidth=.7;for(let i=-3;i<4;i++){x.beginPath();x.moveTo(0,0);x.lineTo(i*2.5,-Math.sqrt(64-i*i*6.25));x.stroke()}
+  x.restore();
 }
 // waves that run up the sand, wash her name away, and it gets written again
 function swash(t){
   const h=H-water,q=(t%11000)/11000,run=q<.3?Math.sin(q/.3*Math.PI/2):q<.75?Math.cos((q-.3)/.45*Math.PI/2):0;
-  // name drawn as a groove: shadowed inner edge, lit lower lip
-  const size=Math.max(34,Math.min(64,h*.17)),nx=W*(W<600?.73:.69),ny=water+h*.64;
-  const gone=q<.16?1:q<.3?1-(q-.16)/.14:0,write=q<.5?(q<.16?1:0):Math.min(1,(q-.5)/.3);
-  const show=q<.3?gone:(q<.5?0:1);
+  // her name, traced with a stick: a trench lying flat in the sand
+  const sc=Math.max(.9,Math.min(1.5,h/260)),nx=W*(W<600?.3:.69),ny=water+h*.82;
+  const show=q<.19?1:q<.3?1-(q-.19)/.11:q<.55?0:1,write=q<.55?1:Math.min(1,(q-.55)/.3);
   if(show>0){
-    x.save();x.translate(nx,ny);x.rotate(-.05);x.scale(1,.72);x.font=`${size}px 'Great Vibes',cursive`;x.textAlign='center';x.textBaseline='middle';x.globalAlpha=show;
-    const w=x.measureText('Dija').width+16;x.beginPath();x.rect(-w/2,-size,w*write,size*2);x.clip();
-    x.lineJoin='round';x.lineWidth=2.6;
-    x.strokeStyle='rgba(255,220,180,.6)';x.strokeText('Dija',1,2);
-    x.strokeStyle='rgba(62,34,26,.85)';x.strokeText('Dija',0,0);
-    x.fillStyle='rgba(92,56,42,.75)';x.fillText('Dija',0,0);
+    const D_=new Path2D('M2 1 L3 39 M0 2 C34 -3 40 36 3 39 M46 17 L45 39 M46.5 7 L47 9 M64 17 L63 45 C62 56 50 55 50 47 M65 7 L65.5 9 M94 22 C86 13 72 20 74 33 C77 45 92 36 93 20 L93 35 Q94 43 102 36');
+    x.save();x.translate(nx,ny);x.transform(sc,0,-.28*sc,.52*sc,0,0);x.translate(-50,-28);
+    x.beginPath();x.rect(-8,-10,118*write,80);x.clip();x.lineCap=x.lineJoin='round';x.globalAlpha=show;
+    const line=(col,w,dx,dy)=>{x.save();x.translate(dx,dy);x.strokeStyle=col;x.lineWidth=w;x.stroke(D_);x.restore()};
+    line('rgba(235,190,150,.3)',8.5,0,1.5);
+    line('rgba(45,24,18,.6)',5.5,0,0);
+    line('rgba(20,8,6,.55)',2.4,0,-1.4);
+    line('rgba(255,210,165,.45)',1.3,0,2.6);
+    x.setLineDash([.1,3.7]);line('rgba(60,34,24,.7)',1.8,2,6);line('rgba(245,205,165,.6)',1.6,-3,-4);x.setLineDash([]); // loose grains
     x.restore();
   }
   // two staggered sheets of water, each wave with its own shape and reach
   const top=water+h*.45;
-  for(const [off,reach,alpha] of [[.45,.11,.6],[0,.19,1]]){
+  for(const [off,reach,alpha] of [[.45,.11,.6],[0,.34,1]]){
     const v=t/11000+off,p=v%1,n=Math.floor(v),seed=n*2.39+off*9;
     // quick rush up, slow drain back
     const r=p<.3?1-Math.pow(1-p/.3,2.2):p<.85?.5+.5*Math.cos((p-.3)/.55*Math.PI):0;
@@ -870,21 +930,24 @@ function lighthouse(t){
   const turn=t/1800,c0=Math.cos(turn),face=Math.max(0,Math.sin(turn));
   x.save();x.globalCompositeOperation='lighter';
   const len=W*.6*Math.abs(c0),end=px+Math.sign(c0)*len,sp=30*k*Math.abs(c0)+4;
-  if(len>2){const g=x.createLinearGradient(px,0,end,0);g.addColorStop(0,'rgba(255,225,160,.32)');g.addColorStop(1,'rgba(255,225,160,0)');
+  if(len>2&&day<.98){x.globalAlpha=1-day;const g=x.createLinearGradient(px,0,end,0);g.addColorStop(0,'rgba(255,225,160,.32)');g.addColorStop(1,'rgba(255,225,160,0)');
     x.fillStyle=g;x.beginPath();x.moveTo(px,top-2*k);x.lineTo(end,top-sp);x.lineTo(end,top+sp);x.lineTo(px,top+2*k);x.fill()}
   x.restore();
   x.save();x.translate(px,base);x.scale(k,k);
   const poly2=(col,p)=>{x.fillStyle=col;x.beginPath();x.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)x.lineTo(p[i],p[i+1]);x.fill()};
-  poly2('#2b1f38',[-20,8,-13,-3,-4,-1,9,-4,21,8]);
+  const foot=(water-base)/k+5,rock=x.createLinearGradient(0,-4,0,foot);rock.addColorStop(0,'#4a3348');rock.addColorStop(1,'#241a2c');
+  poly2(rock,[-62,foot,-44,foot*.62,-31,foot*.55,-19,5,-11,-2,10,-2,18,7,29,foot*.4,46,foot*.5,58,foot*.8,78,foot]);
+  poly2('rgba(255,150,110,.3)',[10,-2,18,7,29,foot*.4,46,foot*.5,58,foot*.8,78,foot,40,foot-3,22,foot*.55]);
+  x.strokeStyle='rgba(255,232,220,.6)';x.lineWidth=1.4;x.beginPath();x.moveTo(-66,foot);for(let i=-60;i<=82;i+=7)x.lineTo(i,foot+Math.sin(i+t/500)*1.2);x.stroke();
   const g=x.createLinearGradient(-9,0,9,0);g.addColorStop(0,'#6d5670');g.addColorStop(.6,'#d9c2bf');g.addColorStop(1,'#f0c9a8');
   poly2(g,[-9,0,-5.5,-58,5.5,-58,9,0]);
   poly2('#8e3b3d',[-8,-14,-7.2,-27,7.2,-27,8,-14]);poly2('#8e3b3d',[-6.5,-39,-5.9,-49,5.9,-49,6.5,-39]);
   x.fillStyle='#2b1f38';x.fillRect(-8.5,-61,17,3);x.fillRect(-1.5,-8,3,8);
-  x.fillStyle='#ffe3a0';x.fillRect(-4.5,-70,9,9);x.fillStyle='#2b1f38';x.fillRect(-.5,-70,1,9);
+  x.fillStyle=day>.5?'#8fa6b8':'#ffe3a0';x.fillRect(-4.5,-70,9,9);x.fillStyle='#2b1f38';x.fillRect(-.5,-70,1,9);
   poly2('#3a2440',[-7,-70,0,-78,7,-70]);
   x.restore();
   const r=(9+22*face*face)*k,l=x.createRadialGradient(px,top,0,px,top,r);l.addColorStop(0,'rgba(255,240,195,.95)');l.addColorStop(1,'rgba(255,200,120,0)');
-  x.fillStyle=l;x.beginPath();x.arc(px,top,r,0,TAU);x.fill();
+  x.save();x.globalAlpha=1-day;x.fillStyle=l;x.beginPath();x.arc(px,top,r,0,TAU);x.fill();x.restore();
 }
 function beach(t){
   if(!loc.ok){x.fillStyle=night>.5?'#14121f':'#4a332c';x.fillRect(0,H-(H-water)*.4,W,H)}
@@ -1158,11 +1221,13 @@ function sea(t){
   gl.drawArrays(gl.TRIANGLES,0,3);
   x.drawImage(gc,0,water,W,h);
 }
-let avg=16,prev=0,slow=false,odd=false;
+let avg=16,prev=0,slow=false,odd=false,drawn=0;
 function frame(t){
   if(prev)avg+=(Math.min(100,t-prev)-avg)*.02;prev=t;
-  if(avg>24)slow=true;
-  if(slow&&(odd=!odd)){requestAnimationFrame(frame);return}
+  
+  const cover=document.getElementById('letter');
+  if(t-drawn<(cover&&!cover.hidden?95:31)){requestAnimationFrame(frame);return}
+  drawn=t;
   const dt=Math.min(3,(t-last)/16.67||1);last=t;
   if(auto&&t>next){launch();if(Math.random()<.3&&!calm)launch();next=t+(calm?2600:R(500,1300))}
   x.drawImage(bg,0,0,W,H);
@@ -1191,7 +1256,9 @@ c.addEventListener('pointerdown',e=>{const busy=['tray','mix','guide','brew','pl
 // a firework only for a short, still tap on the sky, and not in rapid succession
 let tap0=null,lastTap=0;
 c.addEventListener('pointerup',e=>{if(!tap0)return;const[px,py]=at(e),now=performance.now();
-  if(now-tap0.at<350&&Math.hypot(px-tap0.px,py-tap0.py)<12&&py<water&&now-lastTap>700){lastTap=now;launch(px,Math.min(py,deck-90*u))}tap0=null});
+  if(now-tap0.at<350&&Math.hypot(px-tap0.px,py-tap0.py)<12&&py<water&&now-lastTap>700){lastTap=now;const gy=Math.max(150,H*.26);
+    if(night>.6&&Math.abs(px-W/2)<W*.33&&py>gy-44&&py<gy+96)document.getElementById('words').click();
+    else launch(px,Math.min(py,deck-90*u))}tap0=null});
 c.addEventListener('pointercancel',()=>tap0=null);
 c.addEventListener('pointermove',e=>{if(dragging)walkTo(...at(e))});
 for(const ev of ['pointerup','pointercancel'])addEventListener(ev,()=>{if(dragging&&performance.now()-pressAt>300)goal=null;dragging=false});
@@ -1278,9 +1345,9 @@ resize();
 // bigger greeting that always fits the screen width
 let noText=false;
 greeting=function(t){
-  if(noText)return;
+  if(noText||window.nameShow||night<.6)return;
   const text='Happy New Year',y=Math.max(150,H*.26);
-  x.save();x.textAlign='center';
+  x.save();x.textAlign='center';x.globalAlpha=Math.min(1,(night-.6)/.3);
   x.font="40px 'Great Vibes',cursive";
   const size=Math.min(40,40*W*.66/x.measureText(text).width);
   const g=x.createLinearGradient((t/6)%W-W,0,(t/6)%W+W,0);
@@ -1299,9 +1366,9 @@ const small=make(),sctx=small.getContext('2d');
 if(gl)gc.addEventListener('webglcontextlost',()=>loc.ok=false);
 sea=function(t){
   if(!loc.ok){reflection(t);ocean(t);return}
-  const h=H-water,q=inApp?1.25:D,gw=Math.round(W*q),gh=Math.round(h*q);
+  const h=H-water,q=Math.min(D,1.25),gw=Math.round(W*q),gh=Math.round(h*q);
   if(gc.width!=gw||gc.height!=gh){gc.width=gw;gc.height=gh;gl.viewport(0,0,gw,gh)}
-  const sw=Math.round(W*(inApp?1:D)),sh=Math.round(H*(inApp?1:D));
+  const sw=Math.round(W),sh=Math.round(H);
   if(small.width!=sw||small.height!=sh){small.width=sw;small.height=sh}
   sctx.drawImage(c,0,0,sw,sh);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,small);
@@ -1701,7 +1768,7 @@ function midnight(now){
   if(born===null&&!$('guide').hidden)return; // wait until she has closed the welcome guide
   if(born===null){born=now;dots=nameDots();for(const f of [.2,.5,.8])launch(W*f,H*.16)}
   const a=(now-born)/1000-1.2;
-  noText=a<7.5;
+  window.nameShow=a<7.5;
   if(a<0||a>7.5)return;
   const sc=Math.min(1.7,W*.86/300),cy=H*.27,go=1-Math.pow(1-Math.min(1,a/1.4),3),fall=Math.max(0,a-5);
   x.save();x.globalCompositeOperation='lighter';
@@ -1726,13 +1793,36 @@ body:not(.open) #menu,body:not(.open) #tray{display:none}
 #tray>button{position:static!important;margin:0!important;width:100%;min-height:44px!important;padding:0 6px!important;justify-content:center;font:600 13px system-ui,-apple-system,sans-serif!important;letter-spacing:0!important;color:#f3e8ff!important;background:rgba(201,163,255,.12)!important;border:0!important;border-radius:12px!important;box-shadow:none!important;transform:none!important}
 body>p{transition:opacity 1s}
 </style>
-<button id="menu" type="button" aria-expanded="false">Menu</button><div id="tray" hidden></div>
+<style>
+#mail{left:calc(62% - 10px)!important;bottom:calc(env(safe-area-inset-bottom,0px) + 7vh)!important;width:66px!important;height:44px!important;transform:perspective(220px) rotateX(52deg) rotate(-14deg)!important;filter:drop-shadow(0 4px 2px rgba(30,12,8,.7)) brightness(.88) sepia(.18)!important;animation:none!important}
+#left{position:fixed;left:14px;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:6}
+#more{display:flex;align-items:center;gap:8px}
+#tray{left:0!important;right:auto!important;top:52px!important;position:absolute!important;width:190px!important;grid-template-columns:1fr!important;max-height:60vh!important;transform-origin:top left;animation:drop .22s ease-out}
+@keyframes drop{from{opacity:0;transform:translateY(-8px) scale(.94)}}
+#tray>button{text-align:left;justify-content:flex-start!important;padding:0 14px!important}
+#tray[hidden]{display:none!important}
+#quick{position:fixed;right:14px;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:2;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+#quick>button,#more{position:static!important;margin:0!important;min-height:40px!important;padding:0 14px!important;font:600 13px system-ui,-apple-system,sans-serif!important;color:#fff!important;background:rgba(22,14,31,.72)!important;border:1px solid rgba(201,163,255,.5)!important;border-radius:99px!important;box-shadow:none!important;cursor:pointer}
+body:not(.open) #left,body:not(.open) #quick{display:none}
+</style>
+<style>
+/* the menu unfolds, then its buttons slide in one after another */
+#tray{animation:unfold .3s cubic-bezier(.2,.9,.3,1.3)!important}
+@keyframes unfold{from{opacity:0;transform:scale(.6,.3)}}
+#tray>button{animation:slide .32s ease-out backwards}
+@keyframes slide{from{opacity:0;translate:-22px 0}}
+#tray>button:nth-child(1){animation-delay:0.04s}#tray>button:nth-child(2){animation-delay:0.08s}#tray>button:nth-child(3){animation-delay:0.12s}#tray>button:nth-child(4){animation-delay:0.16s}#tray>button:nth-child(5){animation-delay:0.20s}#tray>button:nth-child(6){animation-delay:0.24s}#tray>button:nth-child(7){animation-delay:0.28s}#tray>button:nth-child(8){animation-delay:0.32s}
+#tray>button:active{background:rgba(244,166,215,.35)!important;scale:.96}
+@media(prefers-reduced-motion:reduce){#tray,#tray>button{animation:none!important}}
+</style>
+<div id="left"><button id="more" type="button" aria-expanded="false">&#9776; More</button><div id="tray" hidden></div></div><div id="quick"></div>
 <script>
 {
-const menu=document.getElementById('menu'),tray=document.getElementById('tray');
-for(const id of ['openl','lbtn','songs','snd','chai','sit','tod','fw','look','turn','words','help']){const b=document.getElementById(id);if(b)tray.appendChild(b)}
-const help=document.getElementById('help');if(help){help.textContent='How to play';help.style.gridColumn='1/-1'}
-const set=open=>{tray.hidden=!open;menu.setAttribute('aria-expanded',open);menu.textContent=open?'Close':'Menu'};
+const menu=document.getElementById('more'),quick=document.getElementById('quick'),tray=document.getElementById('tray');
+for(const id of ['openl','chai','tod','fw']){const b=document.getElementById(id);if(b)quick.appendChild(b)}
+for(const id of ['lbtn','sit','songs','snd','look','turn','words','help']){const b=document.getElementById(id);if(b)tray.appendChild(b)}
+const help=document.getElementById('help');if(help){help.textContent='How to play';help.style.gridColumn='auto'}
+const set=open=>{tray.hidden=!open;menu.setAttribute('aria-expanded',open);menu.innerHTML=open?'&#10005; Close':'&#9776; More'};
 menu.onclick=()=>set(tray.hidden);
 tray.addEventListener('click',e=>{if(e.target.closest('button'))set(false)});
 document.getElementById('c').addEventListener('pointerdown',()=>set(false));
