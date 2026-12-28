@@ -884,7 +884,7 @@ function swash(t){
   const h=H-water,q=(t%11000)/11000,run=q<.3?Math.sin(q/.3*Math.PI/2):q<.75?Math.cos((q-.3)/.45*Math.PI/2):0;
   // her name, traced with a stick: a trench lying flat in the sand
   const sc=Math.max(.9,Math.min(1.5,h/260)),nx=W*(W<600?.3:.69),ny=water+h*.82;
-  const show=q<.19?1:q<.3?1-(q-.19)/.11:q<.55?0:1,write=q<.55?1:Math.min(1,(q-.55)/.3);
+  const show=q<.11?1:q<.18?1-(q-.11)/.07:q<.62?0:1,write=q<.62?1:Math.min(1,(q-.62)/.28); // gone as the water covers it
   if(show>0){
     const D_=new Path2D('M2 1 L3 39 M0 2 C34 -3 40 36 3 39 M46 17 L45 39 M46.5 7 L47 9 M64 17 L63 45 C62 56 50 55 50 47 M65 7 L65.5 9 M94 22 C86 13 72 20 74 33 C77 45 92 36 93 20 L93 35 Q94 43 102 36');
     x.save();x.translate(nx,ny);x.transform(sc,0,-.28*sc,.52*sc,0,0);x.translate(-50,-28);
@@ -903,8 +903,8 @@ function swash(t){
     const v=t/11000+off,p=v%1,n=Math.floor(v),seed=n*2.39+off*9;
     // quick rush up, slow drain back
     const r=p<.3?1-Math.pow(1-p/.3,2.2):p<.85?.5+.5*Math.cos((p-.3)/.55*Math.PI):0;
-    const big=off?1:.92+.08*Math.sin(seed*5),fade=Math.min(1,p*9,(1-p)*5)*alpha,drain=p>.3;
-    const edge=px=>water+h*(.49+reach*r*big)+u*(9*Math.sin(px/137+seed)+5*Math.sin(px/53-seed*2+t/1700)+2.5*Math.sin(px/21+seed*3-t/900)+1.2*Math.sin(px/8+seed));
+    const big=off?1:.97+.03*Math.sin(seed*5),fade=Math.min(1,p*9,(1-p)*5)*alpha,drain=p>.3;
+    const edge=px=>water+h*(.49+reach*r*big+(off?0:.11*r*Math.exp(-Math.pow((px-nx)/(75*sc),2))))+u*(9*Math.sin(px/137+seed)+5*Math.sin(px/53-seed*2+t/1700)+2.5*Math.sin(px/21+seed*3-t/900)+1.2*Math.sin(px/8+seed));
     const line=()=>{x.moveTo(0,edge(0));for(let px=4;px<=W+4;px+=4)x.lineTo(px,edge(px))};
     const g=x.createLinearGradient(0,top,0,water+h*(.52+reach*r));
     g.addColorStop(0,'rgba(80,75,115,0)');g.addColorStop(.45,`rgba(105,95,135,${.3*fade})`);g.addColorStop(.85,`rgba(190,150,155,${.26*fade})`);g.addColorStop(1,`rgba(255,215,190,${.3*fade})`);
