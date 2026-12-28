@@ -128,7 +128,7 @@ body:not(.open) #words{display:none}
 </div>
 <canvas id="c" aria-label="Fireworks over a moonlit beach"></canvas>
 <button id="snd" type="button" aria-expanded="false">Sound</button>
-<div id="mix" hidden><label>Fireworks<input type="range" data-v="fx" min="0" max="100" value="25"></label><label>Ocean waves<input type="range" data-v="sea" min="0" max="160" value="40"></label></div>
+<div id="mix" hidden><button id="mixx" type="button" aria-label="Close">×</button><label>Fireworks<input type="range" data-v="fx" min="0" max="100" value="25"></label><label>Ocean waves<input type="range" data-v="sea" min="0" max="160" value="40"></label></div>
 <button id="sit" type="button">Sit down</button>
 <button id="fw" type="button">Start fireworks</button>
 <button id="look" type="button">Original style</button>
@@ -205,6 +205,7 @@ function paintSky(){
 
 let auto=false;
 function launch(tx,ty){
+  if(mode==='day')return; // fireworks only at sunset and night
   hiss('bandpass',500,2400,.12,.9);
   tx??=R(W*.08,W*.92);ty??=R(H*.08,H*.38);
   rockets.push({x:tx+R(-40,40),y:water,sx:0,sy:water,tx,ty,t:0,hue:R(0,360)});
@@ -668,14 +669,20 @@ function sandLife(t){
     oval(px+3,py+q*.45,q*1.3,q*.3,'rgba(30,14,10,.45)');
     x.fillStyle='#35272d';x.beginPath();x.moveTo(px-q,py+q*.45);x.lineTo(px-q*.8,py-q*.2);x.lineTo(px-q*.25,py-q*.65);x.lineTo(px+q*.45,py-q*.5);x.lineTo(px+q,py+q*.1);x.lineTo(px+q*.85,py+q*.5);x.fill();
     oval(px-q*.15,py-q*.3,q*.45,q*.17,'rgba(255,170,130,.4)',-.3)}
-  // three little crabs scuttling sideways
-  for(const [fx0,f,range,speed,ph] of [[.3,.59,.07,2300,0],[.7,.63,.07,2900,2],[.22,.8,.1,1900,4]]){
-    const a=t/speed+ph,px=W*(fx0+Math.sin(a)*range),py=Y(f),step=Math.sin(t/55+ph)*Math.min(1,Math.abs(Math.cos(a))*2);
+  // three little crabs: scuttle somewhere new, then wave, dig in, or rest
+  for(const [fx0,f,i] of [[.3,.62,0],[.66,.66,1],[.2,.82,2]]){
+    const T=t+i*2700,n=Math.floor(T/8000),q=(T%8000)/8000;
+    const spot=m=>[fx0+(hash(m,60+i)-.5)*.24,f+(hash(m,70+i)-.5)*.12];
+    const A=spot(n),B=spot(n+1),m=Math.min(1,q/.45),e=m*m*(3-2*m),walking=m<1,act=(n+i)%3;
+    const r=walking?0:(q-.45)/.55,px=W*(A[0]+(B[0]-A[0])*e),py=Y(A[1]+(B[1]-A[1])*e);
+    const step=walking?Math.sin(t/55+i*2):0,wave=!walking&&act===0?Math.sin(t/140)*3*Math.sin(r*Math.PI):0;
+    const dig=!walking&&act===1?Math.min(1,Math.sin(r*Math.PI)*1.8):0;
     x.save();x.translate(px,py);x.scale(k,k);oval(0,4,11,2,'rgba(30,14,10,.35)');
+    if(dig){oval(0,3,13*dig,3.5*dig,'rgba(95,60,45,.8)');x.beginPath();x.rect(-30,-30,60,34);x.clip();x.translate(0,dig*11)}
     x.strokeStyle='#b8432f';x.lineWidth=1.4;x.lineCap=x.lineJoin='round';
     for(const d of [-1,1]){
       for(let i=0;i<3;i++){const m=step*(i%2?1:-1)*d*1.6;x.beginPath();x.moveTo(d*5,i-1);x.lineTo(d*(9+i*.6)+m,i*2-2);x.lineTo(d*(10.5+i*.8)+m,i*2+2);x.stroke()}
-      x.beginPath();x.moveTo(d*4,-2);x.lineTo(d*8,-6);x.stroke();oval(d*8.6,-7.4,2.5,1.9,'#d9573c',d*.5);
+      const up=wave?3+d*wave:0;x.beginPath();x.moveTo(d*4,-2);x.lineTo(d*8,-6-up);x.stroke();oval(d*8.6,-7.4-up,2.5,1.9,'#d9573c',d*.5);
       x.beginPath();x.moveTo(d*1.8,-3);x.lineTo(d*2,-6);x.stroke();oval(d*2,-6.4,1,1,'#140a0c');
     }
     oval(0,0,6.5,4.2,'#d9573c');oval(-1.5,-1.4,3,1.4,'rgba(255,190,150,.55)');
@@ -773,6 +780,7 @@ function moreSea(t){
 }
 // baby turtles heading for the water
 function babyTurtles(t){
+  if(night>.98)return;
   const h=H-water,k=Math.max(.8,Math.min(1.4,u));
   const oval=(px,py,rx,ry,c)=>{x.fillStyle=c;x.beginPath();x.ellipse(px,py,rx,ry,0,0,TAU);x.fill()};
   // every 12s a gull goes for one turtle, which stops and hides in its shell
@@ -785,7 +793,7 @@ function babyTurtles(t){
   list.forEach((_,i)=>{
     const T=clock(i),o=where(i,T),tuck=i===who&&day>.5?Math.max(0,Math.min(1,(m-from)/250,(from+hide-m)/350)):0;
     const s1=Math.sin(T/130+o.off)*(1-tuck),out=1-tuck;
-    x.save();x.globalAlpha=o.a;x.translate(o.px,o.py);x.scale(k,k);
+    x.save();x.globalAlpha=o.a*(1-night);x.translate(o.px,o.py);x.scale(k,k);
     oval(1,3,7,2.5,'rgba(30,14,10,.3)');
     if(out>.05){for(const d of [-1,1]){oval(d*(2+3.5*out),-2+s1*d*1.6,3*out,1.5*out,'#4f6b45');oval(d*(2+2.5*out),4-s1*d,2.2*out,1.3*out,'#4f6b45')}
       oval(0,-3-4*out,2.3*out,2.8*out,'#5d7a4e')}
@@ -862,9 +870,19 @@ function seaLife(t){
 }
 function shoreLife(t){
   const h=H-water,k=Math.max(.85,Math.min(1.4,u)),breath=Math.sin(t/900);
-  // a seal resting on the sand
-  x.save();x.translate(W*.86,water+h*.66);x.scale(k,k);
-  blob('rgba(28,14,10,.45)',0,9,31,5);
+  // the seal rests, looks up, shuffles to the sea, swims, then comes ashore somewhere else
+  const n=Math.floor(t/40000),s=(t%40000)/1000,spots=[[.86,.66],[.8,.74],[.9,.7]];
+  const A=spots[n%3],B=spots[(n+1)%3],IN=[.74,.44],OUT=[.92,.42];
+  const part=(a,b)=>Math.max(0,Math.min(1,(s-a)/(b-a))),mid=(p,q,v)=>[p[0]+(q[0]-p[0])*v,p[1]+(q[1]-p[1])*v];
+  const at=s<18?A:s<24?mid(A,IN,part(18,24)):s<33?mid(IN,OUT,part(24,33)):mid(OUT,B,part(33,40));
+  const moving=(s>18&&s<24)||(s>33&&s<39.5),wet=Math.min(part(22,24),1-part(33,35));
+  const look=Math.sin(Math.PI*part(12,18)),face=s>18&&s<33?-1:1;
+  const hop=moving?Math.abs(Math.sin(t/220))*4*(1-wet):0,bx=W*at[0],by=water+h*at[1];
+  x.save();x.translate(bx,by);x.scale(k*face,k);
+  if(wet<1){x.globalAlpha=1-wet;blob('rgba(28,14,10,.45)',0,9,31,5);x.globalAlpha=1}
+  if(wet){x.beginPath();x.rect(-50,-50,100,54);x.clip()}
+  x.translate(0,wet*14+Math.sin(t/400)*wet-hop);
+  x.translate(30,8);x.rotate(look*.2+hop*.02);x.translate(-30,-8);
   const coat=shade(-20,10,'#8d7f7c','#41363a');x.fillStyle=coat;
   x.beginPath();x.moveTo(-17,-8);x.bezierCurveTo(-28,-20,-14,-24,-7,-15);x.bezierCurveTo(2,-12-breath,20,-6-breath,27,5);x.lineTo(36,3);x.quadraticCurveTo(32,8,37,11);x.lineTo(24,9);x.bezierCurveTo(10,12,-10,11,-17,6);x.quadraticCurveTo(-22,0,-17,-8);x.fill();
   blob(coat,-17,-12,8,7,-.3);blob('#a89a95',-23,-9,4,3,-.3);blob('#140c0e',-26,-10,1.5,1.2);blob('#140c0e',-18,-14,1.2,1.2);
@@ -873,6 +891,7 @@ function shoreLife(t){
   for(let i=0;i<26;i++)blob('rgba(45,35,40,.35)',-8+(i*11)%31,-6+(i*7)%12,1.1,.8);
   x.strokeStyle='rgba(255,180,140,.55)';x.lineWidth=1;x.beginPath();x.moveTo(-7,-15);x.bezierCurveTo(2,-12-breath,20,-6-breath,27,5);x.stroke();
   x.restore();
+  if(wet){x.strokeStyle=`rgba(255,230,218,${.55*wet})`;x.lineWidth=1.2;x.beginPath();x.ellipse(bx,by+4*k,(30+Math.sin(t/300)*4)*k,4*k,0,0,TAU);x.stroke()}
   // a shell half sunk in the sand
   x.save();x.translate(W*.55,water+h*.93);x.scale(k,k*.7);blob('rgba(28,14,10,.4)',1,1,9,3);
   x.fillStyle=shade(-9,1,'#e8cdb8','#9a735f');x.beginPath();x.arc(0,0,8,Math.PI,TAU);x.fill();
@@ -930,7 +949,7 @@ function lighthouse(t){
   const turn=t/1800,c0=Math.cos(turn),face=Math.max(0,Math.sin(turn));
   x.save();x.globalCompositeOperation='lighter';
   const len=W*.6*Math.abs(c0),end=px+Math.sign(c0)*len,sp=30*k*Math.abs(c0)+4;
-  if(len>2&&day<.98){x.globalAlpha=1-day;const g=x.createLinearGradient(px,0,end,0);g.addColorStop(0,'rgba(255,225,160,.32)');g.addColorStop(1,'rgba(255,225,160,0)');
+  if(len>2&&night>.02){x.globalAlpha=night;const g=x.createLinearGradient(px,0,end,0);g.addColorStop(0,'rgba(255,225,160,.32)');g.addColorStop(1,'rgba(255,225,160,0)');
     x.fillStyle=g;x.beginPath();x.moveTo(px,top-2*k);x.lineTo(end,top-sp);x.lineTo(end,top+sp);x.lineTo(px,top+2*k);x.fill()}
   x.restore();
   x.save();x.translate(px,base);x.scale(k,k);
@@ -943,11 +962,11 @@ function lighthouse(t){
   poly2(g,[-9,0,-5.5,-58,5.5,-58,9,0]);
   poly2('#8e3b3d',[-8,-14,-7.2,-27,7.2,-27,8,-14]);poly2('#8e3b3d',[-6.5,-39,-5.9,-49,5.9,-49,6.5,-39]);
   x.fillStyle='#2b1f38';x.fillRect(-8.5,-61,17,3);x.fillRect(-1.5,-8,3,8);
-  x.fillStyle=day>.5?'#8fa6b8':'#ffe3a0';x.fillRect(-4.5,-70,9,9);x.fillStyle='#2b1f38';x.fillRect(-.5,-70,1,9);
+  x.fillStyle=night>.5?'#ffe3a0':'#8fa6b8';x.fillRect(-4.5,-70,9,9);x.fillStyle='#2b1f38';x.fillRect(-.5,-70,1,9);
   poly2('#3a2440',[-7,-70,0,-78,7,-70]);
   x.restore();
   const r=(9+22*face*face)*k,l=x.createRadialGradient(px,top,0,px,top,r);l.addColorStop(0,'rgba(255,240,195,.95)');l.addColorStop(1,'rgba(255,200,120,0)');
-  x.save();x.globalAlpha=1-day;x.fillStyle=l;x.beginPath();x.arc(px,top,r,0,TAU);x.fill();x.restore();
+  x.save();x.globalAlpha=night;x.fillStyle=l;x.beginPath();x.arc(px,top,r,0,TAU);x.fill();x.restore();
 }
 function beach(t){
   if(!loc.ok){x.fillStyle=night>.5?'#14121f':'#4a332c';x.fillRect(0,H-(H-water)*.4,W,H)}
@@ -1012,7 +1031,7 @@ function boom(crackle){
 }
 
 let stars=[],nextStar=800;
-let duskAt=null,t0=null,night=0,moonX=.76;
+let duskAt=null,t0=null,night=1,moonX=.76;
 // stars: mostly tiny and faint, a few bright ones with soft rays, and a pale milky way
 const hash=(i,k)=>{const v=Math.sin(i*127.1+k*311.7)*43758.5453;return v-Math.floor(v)};
 const STARS=Array.from({length:460},(_,i)=>{const band=i<170,a=hash(i,1),m=Math.pow(hash(i,3),5);
@@ -1051,7 +1070,7 @@ const puffs=cols=>[0,1,2,3].map(n=>{const c=make();c.width=360;c.height=170;cons
   const g=q.createLinearGradient(0,35,0,145);cols.forEach((v,i)=>g.addColorStop([0,.45,.75,1][i],v));
   q.fillStyle=g;q.fillRect(0,0,360,170);return c});
 const PUFFS=puffs(['#5a3458','#8a3f5c','#f0645a','#ffb060']),DAYPUFFS=puffs(['#ffffff','#ffffff','#e8f0fb','#b9cbe6']);
-let mode=null,day=0;
+let mode='night',day=0; // opens at night
 function drawClouds(t){
   [[.02,.12,1.1,5],[.55,.3,.8,8],[.28,.52,.95,6],[.8,.66,.75,10],[.12,.74,.6,7],[.62,.8,.5,9]].forEach(([px,py,s,v],i)=>{
     const w=360*s*Math.max(.7,u),span=W+w,cx=((px*span+t*v/1000)%span)-w;
@@ -1221,7 +1240,7 @@ function sea(t){
   gl.drawArrays(gl.TRIANGLES,0,3);
   x.drawImage(gc,0,water,W,h);
 }
-let avg=16,prev=0,slow=false,odd=false,drawn=0;
+let quiet=0,avg=16,prev=0,slow=false,odd=false,drawn=0;
 function frame(t){
   if(prev)avg+=(Math.min(100,t-prev)-avg)*.02;prev=t;
   
@@ -1237,13 +1256,14 @@ function frame(t){
     if(m.life<=0)return false;
     glow(m.x,m.y,m.r,`rgba(150,145,185,${m.life*.09})`);return true;
   });
-  fireworks(dt);
+  quiet=rockets.length||sparks.length?0:quiet+1;
+  if(quiet<90)fireworks(dt);else if(quiet===90)f.clearRect(0,0,W,H);
   x.globalCompositeOperation='lighter';
   if(flash>0){
     x.fillStyle=`hsla(${flashHue},90%,55%,${flash*.12})`;x.fillRect(0,0,W,water);
     flash-=.03*dt;
   }
-  x.drawImage(fx,0,0,W,H);
+  if(quiet<90)x.drawImage(fx,0,0,W,H);
   x.globalCompositeOperation='source-over';
   greeting(t);
   sea(t);redSea(t);lighthouse(t);birds(t);ships(t);dolphins(t);seaLife(t);moreSea(t);beach(t);shoreLife(t);babyTurtles(t);window.extras&&extras();
@@ -1482,6 +1502,10 @@ tod.onclick=()=>{
   if(tod.textContent==='Day'){mode='day';tod.textContent='Night'}
   else if(tod.textContent==='Night'){mode='night';tod.textContent='Sunset'}
   else{mode=null;duskAt=null;tod.textContent='Day'}
+  // day: stop any show, clear the sky and hide the fireworks button
+  const fw=document.getElementById('fw');fw.hidden=mode==='day';
+  if(mode==='day'){if(auto)fw.click();else{rockets=[];sparks=[];smoke=[];flash=0;f.clearRect(0,0,W,H);
+    if(fxBus){fxBus.disconnect();fxBus=ac.createGain();fxBus.gain.value=vol.fx;fxBus.connect(out.input)}}}
 };
 document.getElementById('turn').onclick=()=>{goal=null;heading=(heading+2)%4};
 document.getElementById('brewx').onclick=()=>brew.hidden=true;
@@ -1831,5 +1855,52 @@ const hint=document.querySelector('body>p');
 const wait=setInterval(()=>{if(hint&&document.body.classList.contains('open')){clearInterval(wait);setTimeout(()=>hint.style.opacity=0,8000)}},1000);
 }
 </script>
+<!-- gothic UI -->
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:wght@500;700&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0b070a;--blood:#3b0a14;--gold:#b89a5e;--bone:#eee4cf;--caps:Cinzel,Georgia,serif;--read:'Cormorant Garamond',Georgia,serif;--black:UnifrakturMaguntia,Cinzel,serif}
+/* buttons */
+body #quick>button,body #more,body #jump,body #tray>button,body #go,body #step,body #no,body #lbox button,body #player button,body #lmenu button,body #ing button{
+ font:600 12.5px/1.2 var(--caps)!important;letter-spacing:.04em!important;color:var(--bone)!important;text-shadow:none;
+ background:linear-gradient(180deg,#24101a,var(--ink))!important;border:1px solid var(--gold)!important;border-radius:3px!important;
+ box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 3px #b89a5e55,0 4px 12px #0008!important}
+body #tray>button{background:var(--ink)!important;border-color:#b89a5e66!important}
+body #quick>button:active,body #more:active,body #jump:active,body #tray>button:active,body #ing button.on,body #list button[aria-current=true]{background:var(--blood)!important}
+body button:focus-visible{outline:2px solid var(--bone)!important;outline-offset:2px}
+/* panels */
+body #guide,body #tray,body #brew,body #player,body #mix,body #lbox,body #toast{
+ background:linear-gradient(180deg,#1d0a12f7,#0b070af7);color:var(--bone);border:1px solid var(--gold);border-radius:4px;
+ box-shadow:0 0 0 4px var(--ink),0 0 0 5px #b89a5e88,0 14px 34px #000a;font:500 17px/1.35 var(--read)}
+body #tray{background:var(--ink)}
+/* titles */
+body #guide h2,body #now,body #lbox label{font:400 27px/1.15 var(--black);color:var(--bone)}
+body #guide h2{text-align:center;padding-bottom:8px;border-bottom:1px solid #b89a5e88}
+body #guide li::marker{content:"✦  ";color:var(--gold);font-size:11px}
+body #guide li b{font:600 13px var(--caps);color:#d8bd83}
+body #wish{font:500 18px var(--read);background:#160a10;color:var(--bone);border:1px solid #b89a5e88;border-radius:2px}
+body #mix input,body #player input,body #wish{accent-color:var(--gold)}
+body>p{font:500 16px var(--read);color:var(--bone)}
+/* letter frame: the handwriting itself stays as it was */
+body #paper{background:var(--ink);border:1px solid var(--gold);border-radius:4px;box-shadow:0 0 0 5px var(--ink),0 0 0 6px var(--gold),10px 16px 18px 4px #0008}
+body #trim{height:6px;background:repeating-linear-gradient(90deg,var(--gold) 0 8px,var(--blood) 8px 16px)}
+body #write{border-radius:2px}
+/* countdown */
+#gate h1{font-family:var(--black)}
+#time{font-family:var(--caps);font-weight:600;color:var(--bone)}
+body button{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+</style>
+<style>
+#mix{padding-top:40px}
+#mixx{position:absolute;right:6px;top:6px;width:32px;height:32px;padding:0;font:20px/1 Georgia,serif;color:var(--bone);background:var(--ink);border:1px solid var(--gold);border-radius:3px;cursor:pointer}
+</style>
+<script>
+{const m=document.getElementById('mix'),shut=()=>{m.hidden=true;document.getElementById('snd').setAttribute('aria-expanded',false)};
+document.getElementById('mixx').onclick=shut;addEventListener('keydown',e=>{if(e.key==='Escape')shut()})}
+</script>
+<style>
+body #guide{z-index:7;font-size:15.5px;line-height:1.3;max-height:92%;padding:16px 18px 0}
+body #guide li{margin-bottom:4px}
+body #guide #go{position:sticky;bottom:10px;margin-bottom:10px}
+</style>
 </body>
 </html>
