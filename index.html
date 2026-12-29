@@ -426,7 +426,7 @@ function robloxGirl(p,bob){
   x.save();x.translate(...wr);x.rotate(1.35*arm.h+.45*arm.s);x.drawImage(rArm,-9,-3);x.restore();
   mug(cp[0],cp[1],2.4);
 }
-let pos=null,goal=null,phase=0,gait=0,walkT=0;
+let pos=null,goal=null,phase=0,gait=0,walkT=0,drag=null,byTouch=false;
 const keepIn=(v,a,b)=>Math.max(a,Math.min(b,v));
 function walkTo(px,py){
   if(sitting)document.getElementById('sit').click();
@@ -450,11 +450,11 @@ function move(){
   let going=false;
   const kx=(held.has('KeyD')||held.has('ArrowRight')?1:0)-(held.has('KeyA')||held.has('ArrowLeft')?1:0);
   const ky=(held.has('KeyW')||held.has('ArrowUp')?1:0)-(held.has('KeyS')||held.has('ArrowDown')?1:0);
-  if(kx||ky){if(sitting)document.getElementById('sit').click();goal={x:keepIn(pos.x+kx*30/W,28/W,1-28/W),y:keepIn(pos.y+ky*30/h,.12,.44)}}
+  if(kx||ky){byTouch=false;if(sitting)document.getElementById('sit').click();goal={x:keepIn(pos.x+kx*30/W,28/W,1-28/W),y:keepIn(pos.y+ky*30/h,.12,.44)}}
   if(goal&&pose<.08){
-    const dx=(goal.x-pos.x)*W,dy=(goal.y-pos.y)*h,d=Math.hypot(dx,dy),step=Math.min(d,(rbx?80*z*dt:48*z*dt*(.4+.6*gait)));
+    const dx=(goal.x-pos.x)*W,dy=(goal.y-pos.y)*h,d=Math.hypot(dx,dy),base=rbx?80*z*dt:48*z*dt*(.4+.6*gait),step=Math.min(d,byTouch?Math.max(base,(drag?380:150)*dt):base);
     if(d<1)goal=null;else{
-      pos.x+=dx/d*step/W;pos.y+=dy/d*step/h;phase+=step/((rbx?19:15)*z)*Math.PI;going=true;
+      pos.x+=dx/d*step/W;pos.y+=dy/d*step/h;phase+=Math.min(step/((rbx?19:15)*z)*Math.PI,11*dt);going=true;
       const n=Math.floor(phase/Math.PI);
       if(n!==foot){foot=n;if(!jumping()){const a=Math.atan2(-dy,dx),o=(n%2?1:-1)*4*z;
         prints.push({x:pos.x-Math.sin(a)*o/W,y:pos.y-Math.cos(a)*o/h,a,z,t:performance.now()});
@@ -1338,8 +1338,16 @@ function frame(t){
 }
 
 const at=e=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
-let dragging=false,pressAt=0;
-c.addEventListener('pointerdown',e=>{const busy=['tray','mix','guide','brew','player','lbox','letter'].some(id=>{const el=document.getElementById(id);return el&&!el.hidden});audio();mix.hidden=true;snd.setAttribute('aria-expanded',false);const[px,py]=at(e);if(py>H-(H-water)*.49){dragging=true;pressAt=performance.now();walkTo(px,py)}else if(!busy)tap0={px,py,at:performance.now()}});
+c.addEventListener('pointerdown',e=>{const busy=['tray','mix','guide','brew','player','lbox','letter'].some(id=>{const el=document.getElementById(id);return el&&!el.hidden});audio();mix.hidden=true;snd.setAttribute('aria-expanded',false);const[px,py]=at(e);
+  if(drag)return;
+  // press on her to pick her up: she keeps the same spot under your finger
+  let onHer=false,fx=0,fy=0,z=1;
+  if(pos){z=Math.min(1.9,u*1.8)*(1.14-pos.y*.8);fx=pos.x*W;fy=H-pos.y*(H-water);
+    onHer=!busy&&Math.abs(px-fx)<Math.max(44,30*z)&&py>fy-Math.max(100,105*z)&&py<fy+30}
+  if(onHer||py>H-(H-water)*.49){
+    drag={id:e.pointerId,dx:onHer?fx-px:0,dy:onHer?fy-py:0};byTouch=true;c.setPointerCapture(e.pointerId);
+    if(!onHer)walkTo(px,py);else if(sitting)document.getElementById('sit').click();
+  }else if(!busy)tap0={px,py,at:performance.now()}});
 // a firework only for a short, still tap on the sky, and not in rapid succession
 let tap0=null,lastTap=0;
 c.addEventListener('pointerup',e=>{if(!tap0)return;const[px,py]=at(e),now=performance.now();
@@ -1347,8 +1355,9 @@ c.addEventListener('pointerup',e=>{if(!tap0)return;const[px,py]=at(e),now=perfor
     if(night>.6&&Math.abs(px-W/2)<W*.33&&py>gy-44&&py<gy+96)document.getElementById('words').click();
     else launch(px,Math.min(py,deck-90*u))}tap0=null});
 c.addEventListener('pointercancel',()=>tap0=null);
-c.addEventListener('pointermove',e=>{if(dragging)walkTo(...at(e))});
-for(const ev of ['pointerup','pointercancel'])addEventListener(ev,()=>{if(dragging&&performance.now()-pressAt>300)goal=null;dragging=false});
+c.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const[px,py]=at(e);walkTo(px+drag.dx,py+drag.dy)});
+// lifting the finger lets her finish walking to where you left her
+for(const ev of ['pointerup','pointercancel'])addEventListener(ev,e=>{if(drag&&e.pointerId===drag.id)drag=null});
 addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||e.target.type==='range'||!document.body.classList.contains('open'))return;
   if(e.code==='Space'){e.preventDefault();jump()}
