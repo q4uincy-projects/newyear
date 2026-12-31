@@ -143,17 +143,17 @@ body:not(.open) #words{display:none}
 <li><b>Jump:</b> the Jump button or Space</li>
 <li><b>Fireworks:</b> tap the sky, or use Start fireworks</li>
 <li><b>Letter:</b> tap the envelope to pick it up, or use the Letter button</li>
+<li><b>Lantern:</b> More, Make a lantern, write your wish and light it</li>
+<li><b>Chai:</b> Tap Make chai, add what you like, then tap Sip chai above her</li>
 <li><b>Stickers:</b> tap any sticker to see it big</li>
 <li><b>Download:</b> save the letter and sticker page from the Letter menu</li>
 <li><b>Write to Usman:</b> on the last letter page, add emojis and tap Send</li>
 <li><b>Sand:</b> More, Write in the sand, then draw with the stick</li>
 <li><b>Beach chair:</b> walk up to it, then tap Sit or Get up</li>
-<li><b>Lantern:</b> More, Make a lantern, write your wish and light it</li>
-<li><b>Chai:</b> tap Make chai, add what you like, then tap Sip chai above her</li>
 <li><b>Sit on sand:</b> More, Sit down</li>
 <li><b>Songs:</b> the Songs button under More, to change the song or its volume</li>
 <li><b>Sound:</b> More, Sound, for waves and fireworks</li>
-<li><b>Day:</b> tap Day. Watch for gulls and the baby turtles</li>
+<li><b>Day:</b> Tap Day. Watch for gulls and the baby turtles</li>
 <li><b>Look:</b> change her style or turn her around from More</li>
 <li><b>Clear view:</b> More, Hide text or Hide all</li>
 </ul><button id="go" type="button">Let's go</button></div>
@@ -2355,44 +2355,56 @@ mail.onclick=async()=>{
 };}
 </script>
 <script>
-// one beach lounger with a small umbrella; tap it and she walks over and sits
-{const plain=girl;let onChair=false,walking=null;
+// one beach lounger facing the sea: walk up to it, then tap Sit or Get up
+{const plain=girl;let onChair=false;
 const spot=()=>{const y=.3;return{y,px:W*(W<600?.19:.2),py:H-y*(H-water),z:Math.min(1.9,u*1.8)*(1.14-y*.8)}};
-function chair(){
-  const a=spot(),poly=(c,...pts)=>{x.fillStyle=c;x.beginPath();x.moveTo(...pts[0]);for(const q of pts.slice(1))x.lineTo(...q);x.closePath();x.fill()};
-  x.save();x.translate(a.px,a.py);x.scale(a.z*1.35,a.z*1.2);x.lineCap='round';
-  x.fillStyle='rgba(25,10,15,.3)';x.beginPath();x.ellipse(0,1,28,4,0,0,TAU);x.fill();
-  x.strokeStyle='#4a2a1c';x.lineWidth=1.8;x.beginPath();x.moveTo(-27,0);x.lineTo(-27,-84);x.stroke(); // pole
-  poly('#f3dccb',[-52,-78],[-27,-96],[-2,-78]);poly('#e7a6bd',[-35,-78],[-27,-96],[-19,-78]);
-  poly('#6b3b24',[-15,-19],[-12,-54],[12,-54],[15,-19]); // backrest
-  x.strokeStyle='#a8683f';x.lineWidth=1.6;for(let k=-48;k<-22;k+=7){x.beginPath();x.moveTo(-11,k);x.lineTo(11,k);x.stroke()}
-  poly('#8a4f2e',[-16,-20],[16,-20],[21,-9],[-21,-9]); // seat
-  poly('#5a301d',[-21,-9],[21,-9],[21,-6],[-21,-6]);
-  x.strokeStyle='#4a2718';x.lineWidth=2.6;for(const [px,py] of [[-19,-7],[19,-7],[-14,-14],[14,-14]]){x.beginPath();x.moveTo(px,py);x.lineTo(px,py+7);x.stroke()}
+const poly=(c,...pts)=>{x.fillStyle=c;x.beginPath();x.moveTo(...pts[0]);for(const q of pts.slice(1))x.lineTo(...q);x.closePath();x.fill()};
+const line=(c,lw,a,b,d,e)=>{x.strokeStyle=c;x.lineWidth=lw;x.lineCap='round';x.beginPath();x.moveTo(a,b);x.lineTo(d,e);x.stroke()};
+function draw(part){
+  const a=spot();x.save();x.translate(a.px,a.py);x.scale(a.z*1.35,a.z*1.2);
+  if(part!=='back'){
+    x.fillStyle='rgba(25,10,15,.3)';x.beginPath();x.ellipse(0,-6,25,7,0,0,TAU);x.fill();
+    line('#4a2a1c',1.8,-27,0,-27,-84);poly('#f3dccb',[-52,-78],[-27,-96],[-2,-78]);poly('#e7a6bd',[-35,-78],[-27,-96],[-19,-78]);
+    for(const [px,py] of [[-13,-21],[13,-21]])line('#3d2014',2.4,px,py,px,py+9); // far legs, towards the sea
+    poly('#8a4f2e',[-14,-24],[14,-24],[19,-10],[-19,-10]); // seat, running away from us
+    for(const k of [-20,-16,-12])line('#a8683f',1,-15,k,15,k);
+  }
+  if(part!=='seat'){ // backrest is nearest to us
+    for(const px of [-17,17])line('#4a2718',2.8,px,-9,px,1);
+    poly('#6b3b24',[-19,-7],[19,-7],[16,-34],[-16,-34]);
+    for(let k=-30;k<-9;k+=6)line('#a8683f',1.8,-14,k,14,k);
+    line('#4a2718',2.4,-16,-34,16,-34);
+  }
   x.restore();
 }
+const b=document.createElement('button');b.type='button';b.id='seatb';b.hidden=true;document.body.appendChild(b);
+b.onclick=()=>{
+  const a=spot(),sit=document.getElementById('sit');
+  if(onChair){if(sitting)sit.click();onChair=false;pos.x=(a.px+38*a.z)/W;heading=0;ang=0;return}
+  if(sitting)sit.click();
+  goal=null;pos.x=a.px/W;pos.y=a.y;heading=2;ang=2;sit.click();onChair=true;
+};
 girl=function(t){
   const a=spot();
-  if(walking){
-    if(goal!==walking){
-      if(!goal&&pos&&Math.hypot((pos.x-a.px/W)*W,(pos.y-a.y)*(H-water))<4){heading=0;if(!sitting)document.getElementById('sit').click();onChair=true}
-      walking=null;
-    }
-  }
   if(onChair&&!sitting)onChair=false;
-  const behind=!onChair&&pos&&pos.y>a.y+.02;
-  if(!behind)chair();
-  x.save();if(onChair)x.translate(0,-11*a.z*pose);plain(t);x.restore();
-  if(behind)chair();
+  const near=pos&&Math.hypot((pos.x-a.px/W)*W,(pos.y-a.y)*(H-water))<60*a.z;
+  if(onChair){draw('seat');x.save();x.translate(0,-9*a.z*pose);plain(t);x.restore();draw('back')}
+  else if(pos&&pos.y>a.y+.02){plain(t);draw()}
+  else{draw();plain(t)}
+  b.hidden=!(onChair||near&&!sitting)||!document.body.classList.contains('open');
+  const label=onChair?'Get up':'Sit';if(b.textContent!==label)b.textContent=label;
+  b.style.left=Math.max(44,a.px)+'px';b.style.top=(a.py-120*a.z)+'px';
 };
+// tapping the chair only walks her up to it
 addEventListener('pointerdown',e=>{
   if(e.target!==c||onChair)return;
   if(['tray','mix','guide','brew','player','lbox','letter'].some(id=>{const el=document.getElementById(id);return el&&!el.hidden}))return;
   const r=c.getBoundingClientRect(),a=spot(),dx=(e.clientX-r.left-a.px)/a.z,dy=(e.clientY-r.top-a.py)/a.z;
-  if(Math.abs(dx)>26||dy<-58||dy>6)return;
-  e.stopPropagation();byTouch=false;walkTo(a.px,a.py);walking=goal;
+  if(Math.abs(dx)>30||dy<-55||dy>8)return;
+  e.stopPropagation();byTouch=false;walkTo(a.px+34*a.z,a.py);
 },true);}
 </script>
+<style>#seatb{position:fixed;z-index:2;transform:translateX(-50%);min-width:72px;min-height:38px;padding:0 16px;font:600 14px system-ui,sans-serif;color:#2b1238;background:#f4a6d7;border:2px solid #fff;border-radius:19px;cursor:pointer}#seatb[hidden]{display:none}</style>
 <style>
 body.view>:not(canvas):not(#unview):not(:has(canvas)),body.view>:not(canvas):not(#unview):not(:has(canvas)) *{visibility:hidden!important}
 #unview{position:fixed;right:14px;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:6;min-height:36px;padding:0 14px;font:600 13px system-ui,sans-serif;color:#fff;background:#0d061366;border:1px solid #ffffff40;border-radius:18px;opacity:.6;cursor:pointer}
