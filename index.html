@@ -3,16 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script>
-/* after New Year: open for 2 days from the first visit, then show the notice */
-(function(){try{
-if(location.hash==='#preview'||Date.now()<new Date(2027,0,3).getTime())return;
-var k='beach-first-visit',t=+localStorage.getItem(k);
-if(t&&Date.now()-t>2*864e5){
-document.write('<meta name="viewport" content="width=device-width,initial-scale=1"><title>Website taken down</title><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#050a1f;color:#fff;font:1.4rem Georgia,serif">Website taken down</body><plaintext style="display:none">');
-}else if(!t){localStorage.setItem(k,Date.now())}
-}catch(e){}})();
-</script>
+
 <title>Open on New Year</title><script>(function f(){if(Date.now()>=new Date(2027,0,1).getTime())document.title='Happy New Year Dija';else setTimeout(f,1000)})()</script>
 <meta property="og:title" content="Open on New Year">
 <meta property="og:description" content="🤫">
